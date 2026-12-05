@@ -1,2 +1,0 @@
-# /etc/sudoers.d/ev-deploy — lets the CI deploy user restart the app, nothing else.
-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart pocketbase, /usr/bin/systemctl is-active pocketbase
