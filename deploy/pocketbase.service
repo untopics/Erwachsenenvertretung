@@ -1,0 +1,33 @@
+# /etc/systemd/system/pocketbase.service
+[Unit]
+Description=Erwachsenenvertretung (PocketBase)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ev
+Group=ev
+WorkingDirectory=/opt/ev
+# Holds PB_ENCRYPTION_KEY (32 characters). Never commit this file.
+EnvironmentFile=/etc/ev/pocketbase.env
+ExecStart=/opt/ev/pocketbase serve \
+  --http=127.0.0.1:8090 \
+  --dir=/opt/ev/pb_data \
+  --publicDir=/opt/ev/pb_public \
+  --hooksDir=/opt/ev/pb_hooks \
+  --migrationsDir=/opt/ev/pb_migrations \
+  --encryptionEnv=PB_ENCRYPTION_KEY
+Restart=always
+RestartSec=5
+LimitNOFILE=4096
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/ev/pb_data
+
+[Install]
+WantedBy=multi-user.target
