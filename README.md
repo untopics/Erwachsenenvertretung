@@ -62,4 +62,6 @@ Mit dem S3-Ersatz: „Neuen Haushalt anlegen“, unter „Erweitert“ den Endpu
 - [x] Jahresexport CSV (Fahrten, Ausgaben, Kontakte und Angelegenheiten)
 - [x] Bearbeiten bestehender Einträge
 - [x] Steuerblatt je Elternteil mit Belegliste, Regeltabelle 2026, Einnahmen und Erstattungen
-- [ ] ÖGK-Pakete, Erinnerungen, Änderungsüberwachung (spätere Phasen laut Plan)
+- [x] ÖGK-Pakete mit Prüfung (Strecke, Befreiung, Bestätigung), Einreichung und Zahlungsstatus
+- [x] Dokumente mit Datei, Frist und Gültigkeit; Erinnerungen (Fristen, Ablauf, Bestellungsende, Bericht, offene Erstattungen)
+- [ ] Änderungsüberwachung Familienbeihilfe/Pflegegeld, Komplett-Export, Belegerkennung (spätere Phasen)
