@@ -33,6 +33,7 @@ export function emptyState(): State {
     entry: new Map(),
     document: new Map(),
     template: new Map(),
+    report: new Map(),
   };
 }
 
@@ -55,6 +56,8 @@ export function buildState(events: Iterable<LogEvent>): State {
   for (const list of byRecord.values()) {
     list.sort(compareEvents);
     const head = list[list.length - 1];
+    // Record types from a newer app version are kept in the log but not shown.
+    if (!(head.type in state)) continue;
     const conflicts = list.filter(
       (e) => e !== head && e.device !== head.device && e.prev === head.prev && e.op !== "delete",
     );

@@ -9,7 +9,19 @@ export type RecordType =
   | "transaction"
   | "entry"
   | "document"
-  | "template";
+  | "template"
+  | "report";
+
+export const RECORD_TYPES: RecordType[] = [
+  "person",
+  "account",
+  "trip",
+  "transaction",
+  "entry",
+  "document",
+  "template",
+  "report",
+];
 
 export type Operation = "create" | "update" | "delete";
 
@@ -81,7 +93,7 @@ export interface Transaction {
   notes?: string;
 }
 
-export type EntryType = "contact" | "matter" | "appointment" | "inpatient_stay";
+export type EntryType = "contact" | "matter" | "appointment" | "inpatient_stay" | "residence";
 
 /** Contacts, handled matters, appointments: feed the Lebenssituationsbericht. */
 export interface Entry {
@@ -105,5 +117,30 @@ export interface RecordMap {
   transaction: Transaction;
   entry: Entry;
   document: { id: string } & Record<string, unknown>;
-  template: { id: string } & Record<string, unknown>;
+  template: ReportTemplate;
+  report: ReportDraft;
+}
+
+export type SectionSource = "contacts" | "residence" | "health" | "matters_done" | "matters_planned" | "text";
+
+export interface TemplateSection {
+  key: string;
+  title: string;
+  source: SectionSource;
+  /** Text before the generated part; may use {jahr}, {name}, {vertreter}. */
+  intro: string;
+}
+
+export interface ReportTemplate {
+  id: string;
+  title: string;
+  sections: TemplateSection[];
+}
+
+/** A saved, edited report for one year. */
+export interface ReportDraft {
+  id: string;
+  year: number;
+  title: string;
+  sections: { key: string; title: string; text: string }[];
 }
