@@ -34,6 +34,7 @@ export function emptyState(): State {
     document: new Map(),
     template: new Map(),
     report: new Map(),
+    claim: new Map(),
   };
 }
 
