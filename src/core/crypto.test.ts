@@ -21,9 +21,17 @@ describe("crypto", () => {
   });
 
   it("seals the setup code with the PIN", async () => {
-    const cfg = newHousehold({ bucket: "b", region: "eu-central-1", accessKeyId: "AK", secretAccessKey: "SK" });
+    const cfg = newHousehold({
+      bucket: "b",
+      region: "eu-central-1",
+      accessKeyId: "AKIA-PLAINTEXT-MARKER",
+      secretAccessKey: "SK",
+    });
     const code = await setupCode(cfg, "123456", 1000);
-    expect(code).not.toContain("AK");
+    expect(code).not.toContain("PLAINTEXT");
+    expect(atob(code.slice(4).replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - ((code.length - 4) % 4)) % 4))).not.toContain(
+      "PLAINTEXT",
+    );
     expect(await readSetupCode(code, "123456")).toEqual(cfg);
     await expect(readSetupCode(code, "654321")).rejects.toThrow("PIN falsch");
   });
