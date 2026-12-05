@@ -5,6 +5,7 @@ import { DEFAULT_TEMPLATE, REPORT_TEMPLATE_ID, SECTION_SOURCES, generateReport }
 import type { State } from "../core/state";
 import type { ReportDraft, ReportTemplate, TemplateSection } from "../core/types";
 import { Section, Select } from "./Field";
+import TaxSheetView from "./TaxSheetView";
 
 function yearsWithData(state: State): number[] {
   const years = new Set<number>([new Date().getFullYear()]);
@@ -21,7 +22,7 @@ export default function Reports() {
   const state = useLedgerState();
   const years = useMemo(() => yearsWithData(state), [state]);
   const [year, setYear] = useState(years[0]);
-  const [view, setView] = useState<"report" | "template">("report");
+  const [view, setView] = useState<"report" | "template" | "tax">("report");
 
   return (
     <div className="stack">
@@ -38,8 +39,13 @@ export default function Reports() {
         <button className={view === "template" ? "" : "secondary"} onClick={() => setView("template")}>
           Vorlage
         </button>
+        <button className={view === "tax" ? "" : "secondary"} onClick={() => setView("tax")}>
+          Steuerblatt
+        </button>
       </div>
-      {view === "report" ? <ReportEditor year={year} /> : <TemplateEditor />}
+      {view === "report" && <ReportEditor year={year} />}
+      {view === "template" && <TemplateEditor />}
+      {view === "tax" && <TaxSheetView year={year} />}
       <Exports year={year} />
     </div>
   );

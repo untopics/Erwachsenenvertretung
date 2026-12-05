@@ -39,7 +39,7 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
       out.push({
         key: r.id,
         date: t.date,
-        text: `${formatEuro(t.amount)} ${CATEGORY_LABELS[t.category] ?? t.category}${t.payee ? `, ${t.payee}` : ""} · ${accounts.get(t.account)?.label ?? "?"}`,
+        text: `${t.direction === "in" ? "+" : ""}${formatEuro(t.amount)} ${CATEGORY_LABELS[t.category] ?? t.category}${t.payee ? `, ${t.payee}` : ""} · ${accounts.get(t.account)?.label ?? "?"}`,
         rec: r,
         receipts: t.receipts ?? [],
       });
