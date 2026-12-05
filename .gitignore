@@ -1,26 +1,12 @@
-# Database, receipts and backups: never in git (health data).
-pb_data/
-*.db
-*.db-shm
-*.db-wal
-
-# Built PWA (built in CI from web/)
-pb_public/
-
-# PocketBase binary (downloaded by scripts/fetch-pocketbase.sh)
-/pocketbase
-/pocketbase.exe
-
-# Node
 node_modules/
-web/dev-dist/
+dist/
+dev-dist/
+coverage/
 
 # Secrets and local settings
 .env
 .env.*
 *.pem
-ev-deploy
-ev-deploy.pub
 
 # OS / editor
 .DS_Store
