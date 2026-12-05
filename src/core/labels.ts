@@ -51,10 +51,19 @@ export const TOPICS: Record<string, string> = {
 };
 
 // For display only: categories that are not picked in the expense form.
+// Money coming in. Familienbeihilfe and Pflegegeld go to the represented
+// person's account; reimbursements to whoever paid.
+export const INCOME_CATEGORIES: Record<string, string> = {
+  reimbursement: "Erstattung (z. B. ÖGK)",
+  family_allowance: "Familienbeihilfe (erhöht)",
+  care_allowance: "Pflegegeld",
+  other_income: "Sonstige Einnahme",
+};
+
 export const CATEGORY_LABELS: Record<string, string> = {
   ...EXPENSE_CATEGORIES,
+  ...INCOME_CATEGORIES,
   income: "Einnahme",
-  reimbursement: "Erstattung",
   transfer: "Umbuchung",
 };
 

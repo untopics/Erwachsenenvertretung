@@ -61,4 +61,5 @@ Mit dem S3-Ersatz: „Neuen Haushalt anlegen“, unter „Erweitert“ den Endpu
 - [x] Lebenssituationsbericht-Entwurf aus Kontakten, Wohnsituation, Terminen und Angelegenheiten, mit editierbarer Vorlage, Druck als PDF
 - [x] Jahresexport CSV (Fahrten, Ausgaben, Kontakte und Angelegenheiten)
 - [x] Bearbeiten bestehender Einträge
-- [ ] Steuerblatt je Elternteil, dann ÖGK-Pakete (spätere Phasen laut Plan)
+- [x] Steuerblatt je Elternteil mit Belegliste, Regeltabelle 2026, Einnahmen und Erstattungen
+- [ ] ÖGK-Pakete, Erinnerungen, Änderungsüberwachung (spätere Phasen laut Plan)
