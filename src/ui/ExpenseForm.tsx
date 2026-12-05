@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
 import { compressImage, parseAmount, today } from "../app/format";
-import { EXPENSE_CATEGORIES } from "../app/labels";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../app/labels";
 import { live } from "../core/state";
 import type { Transaction } from "../core/types";
 import { Area, Check, Select, Text, accountOptions } from "./Field";
@@ -24,6 +24,7 @@ export default function ExpenseForm({
   // Default to the signed-in parent's own account.
   const myAccount = accounts.find((a) => !a.archived && me && a.owners.length === 1 && a.owners[0] === me);
   const initial = () => ({
+    direction: (existing?.direction ?? "out") as string,
     date: existing?.date ?? today(),
     amount: existing ? String(existing.amount).replace(".", ",") : "",
     account: existing?.account ?? "",
@@ -55,9 +56,10 @@ export default function ExpenseForm({
       await session.ledger.save("transaction", {
         ...existing,
         ...f,
+        reimbursable: f.direction === "out" && f.reimbursable,
         account,
         amount,
-        direction: existing?.direction ?? "out",
+        direction: f.direction,
         receipts,
       });
       setF(initial());
@@ -74,18 +76,24 @@ export default function ExpenseForm({
 
   return (
     <form onSubmit={submit}>
+      <Select
+        label="Art"
+        value={f.direction}
+        onChange={(v) => setF((s) => ({ ...s, direction: v, category: v === "in" ? "reimbursement" : "medication" }))}
+        options={{ out: "Ausgabe", in: "Einnahme oder Erstattung" }}
+      />
       <Text label="Datum" type="date" value={f.date} onChange={set("date")} required />
       <Text label="Betrag in €" inputMode="decimal" value={f.amount} onChange={set("amount")} required placeholder="0,00" />
       <Select
-        label="Bezahlt von (Konto)"
+        label={f.direction === "in" ? "Eingegangen auf (Konto)" : "Bezahlt von (Konto)"}
         value={account}
         onChange={set("account")}
         options={accountOptions(accounts, persons)}
         empty="Bitte wählen"
         required
       />
-      <Select label="Kategorie" value={f.category} onChange={set("category")} options={EXPENSE_CATEGORIES} required />
-      <Text label="Empfänger" value={f.payee} onChange={set("payee")} />
+      <Select label="Kategorie" value={f.category} onChange={set("category")} options={f.direction === "in" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES} required />
+      <Text label={f.direction === "in" ? "Von (z. B. ÖGK, Finanzamt, PVA)" : "Empfänger"} value={f.payee} onChange={set("payee")} />
       <label>
         {existing?.receipts.length ? `Weiteren Beleg anhängen (${existing.receipts.length} vorhanden)` : "Beleg (Foto oder PDF)"}
         <input
@@ -95,11 +103,13 @@ export default function ExpenseForm({
           onChange={(e) => setFiles([...(e.target.files ?? [])])}
         />
       </label>
-      <Check label="Kann erstattet werden (z. B. ÖGK)" checked={f.reimbursable} onChange={set("reimbursable")} />
+      {f.direction === "out" && (
+        <Check label="Kann erstattet werden (z. B. ÖGK)" checked={f.reimbursable} onChange={set("reimbursable")} />
+      )}
       <Area label="Notiz" value={f.notes} onChange={set("notes")} />
       {error && <p className="error">{error}</p>}
       <button type="submit" disabled={busy}>
-        {existing ? "Änderung speichern" : "Ausgabe speichern"}
+        {existing ? "Änderung speichern" : f.direction === "in" ? "Einnahme speichern" : "Ausgabe speichern"}
       </button>
       {onCancel && (
         <button type="button" className="secondary" onClick={onCancel}>
