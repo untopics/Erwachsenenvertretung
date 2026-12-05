@@ -15,7 +15,7 @@ import UpdatePrompt from "./ui/UpdatePrompt";
 
 const TABS = [
   { id: "trip", label: "Fahrt" },
-  { id: "expense", label: "Ausgabe" },
+  { id: "expense", label: "Geld" },
   { id: "entry", label: "Kontakt" },
   { id: "recent", label: "Verlauf" },
   { id: "reports", label: "Berichte" },
