@@ -1,0 +1,105 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build PWA into pb_public
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Download pinned PocketBase
+        run: scripts/fetch-pocketbase.sh linux amd64
+
+      - name: Smoke test (migrations, hooks, health)
+        run: |
+          ./pocketbase serve --http=127.0.0.1:8090 --dir="$RUNNER_TEMP/pb_data" \
+            --publicDir=pb_public --hooksDir=pb_hooks --migrationsDir=pb_migrations \
+            > "$RUNNER_TEMP/pb.log" 2>&1 &
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8090/api/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8090/api/health
+          curl -fsS http://127.0.0.1:8090/ | grep -q '<div id="root">'
+          # Self sign-up must stay closed.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            -H 'content-type: application/json' \
+            -d '{"email":"ci@example.invalid","password":"ci-password-123","passwordConfirm":"ci-password-123"}' \
+            http://127.0.0.1:8090/api/collections/users/records)
+          test "$code" = "403" || { echo "sign-up returned $code"; cat "$RUNNER_TEMP/pb.log"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            pocketbase
+            pb_public
+            pb_hooks
+            pb_migrations
+          retention-days: 7
+
+  deploy:
+    needs: build
+    # Stays off until the VPS is set up and the repository variable
+    # DEPLOY_ENABLED is set to "true" (see deploy/README.md).
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload release
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          chmod 755 pocketbase
+          rsync -az --delete --chmod=Dg+rx,Fg+r pb_public pb_hooks pb_migrations "deploy@${HOST}:/opt/ev/"
+          rsync -az --chmod=Fg+rx pocketbase "deploy@${HOST}:/opt/ev/pocketbase.new"
+          ssh "deploy@${HOST}" 'mv /opt/ev/pocketbase.new /opt/ev/pocketbase && sudo /usr/bin/systemctl restart pocketbase'
+
+      - name: Health check
+        env:
+          URL: ${{ vars.DEPLOY_URL }}
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS "$URL/api/health" && exit 0
+            sleep 2
+          done
+          echo "Health check failed"
+          exit 1
