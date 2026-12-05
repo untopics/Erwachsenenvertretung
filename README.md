@@ -58,7 +58,7 @@ Mit dem S3-Ersatz: „Neuen Haushalt anlegen“, unter „Erweitert“ den Endpu
 - [x] Erfassung: Fahrt, Ausgabe mit Belegfoto und „bezahlt von“, Kontakt, Angelegenheit, Termin
 - [x] Verlauf mit Konfliktmarkierung, Löschen, Belege öffnen
 - [x] Personen und Konten verwalten
-- [ ] Lebenssituationsbericht-Entwurf aus Kontakten und Angelegenheiten, mit editierbarer Vorlage
-- [ ] Jahresexport CSV und PDF
-- [ ] Bearbeiten bestehender Einträge
+- [x] Lebenssituationsbericht-Entwurf aus Kontakten, Wohnsituation, Terminen und Angelegenheiten, mit editierbarer Vorlage, Druck als PDF
+- [x] Jahresexport CSV (Fahrten, Ausgaben, Kontakte und Angelegenheiten)
+- [x] Bearbeiten bestehender Einträge
 - [ ] Steuerblatt je Elternteil, dann ÖGK-Pakete (spätere Phasen laut Plan)

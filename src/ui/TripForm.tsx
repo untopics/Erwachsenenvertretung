@@ -3,22 +3,33 @@ import { useLedgerState, useSession } from "../app/hooks";
 import { today } from "../app/format";
 import { PURPOSES } from "../app/labels";
 import { live } from "../core/state";
+import type { Trip } from "../core/types";
 import { Area, Check, Select, Text, personOptions } from "./Field";
 
-export default function TripForm({ me, onSaved }: { me?: string; onSaved: () => void }) {
+export default function TripForm({
+  me,
+  onSaved,
+  existing,
+  onCancel,
+}: {
+  me?: string;
+  onSaved: () => void;
+  existing?: Trip;
+  onCancel?: () => void;
+}) {
   const session = useSession();
   const persons = live(useLedgerState(), "person");
   const initial = () => ({
-    date: today(),
-    driver: me ?? "",
-    from: "",
-    to: "",
-    km: "",
-    purpose: "doctor",
-    representedOnBoard: true,
-    escortNeeded: false,
-    confirmationCollected: false,
-    notes: "",
+    date: existing?.date ?? today(),
+    driver: existing?.driver ?? me ?? "",
+    from: existing?.from ?? "",
+    to: existing?.to ?? "",
+    km: existing ? String(existing.km).replace(".", ",") : "",
+    purpose: existing?.purpose ?? "doctor",
+    representedOnBoard: existing?.representedOnBoard ?? true,
+    escortNeeded: existing?.escortNeeded ?? false,
+    confirmationCollected: existing?.confirmationCollected ?? false,
+    notes: existing?.notes ?? "",
   });
   const [f, setF] = useState(initial);
   const [error, setError] = useState("");
@@ -32,7 +43,7 @@ export default function TripForm({ me, onSaved }: { me?: string; onSaved: () => 
     const km = Number(f.km.replace(",", "."));
     if (!(km >= 0)) return setError("Kilometer bitte als Zahl angeben.");
     try {
-      await session.ledger.save("trip", { ...f, driver: f.driver || me || "", km });
+      await session.ledger.save("trip", { ...f, id: existing?.id, driver: f.driver || me || "", km });
       setF(initial());
       setError("");
       onSaved();
@@ -65,7 +76,12 @@ export default function TripForm({ me, onSaved }: { me?: string; onSaved: () => 
       />
       <Area label="Notiz" value={f.notes} onChange={set("notes")} />
       {error && <p className="error">{error}</p>}
-      <button type="submit">Fahrt speichern</button>
+      <button type="submit">{existing ? "Änderung speichern" : "Fahrt speichern"}</button>
+      {onCancel && (
+        <button type="button" className="secondary" onClick={onCancel}>
+          Abbrechen
+        </button>
+      )}
     </form>
   );
 }
