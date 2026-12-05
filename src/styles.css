@@ -144,7 +144,12 @@ button.link {
 }
 
 .tabs {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.tabs button {
+  font-size: 0.8rem;
+  padding: 0.6rem 0.1rem;
 }
 
 .stack {
@@ -282,5 +287,37 @@ ul.plain {
   }
   .no-print {
     display: none;
+  }
+}
+
+.report-section h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.4rem;
+}
+
+.report-section textarea {
+  width: 100%;
+}
+
+.report-text {
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.report-title {
+  font-size: 1.15rem;
+}
+
+.report-sign {
+  margin-top: 3rem;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 2cm;
+  }
+  .report .hint {
+    color: #000;
   }
 }
