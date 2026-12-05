@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { SessionContext, useDeviceSetting, useLedgerState, useSyncStatus } from "./app/hooks";
 import { Session, loadConfig } from "./app/session";
 import type { HouseholdConfig } from "./core/setup";
-import { live } from "./core/state";
+import { live, type RecordState } from "./core/state";
+import type { Entry, Transaction, Trip } from "./core/types";
+import Reports from "./ui/Reports";
 import EntryForm from "./ui/EntryForm";
 import ExpenseForm from "./ui/ExpenseForm";
 import More from "./ui/More";
@@ -16,6 +18,7 @@ const TABS = [
   { id: "expense", label: "Ausgabe" },
   { id: "entry", label: "Kontakt" },
   { id: "recent", label: "Verlauf" },
+  { id: "reports", label: "Berichte" },
   { id: "more", label: "Mehr" },
 ] as const;
 
@@ -52,12 +55,14 @@ export default function App() {
 function Main() {
   const [tab, setTab] = useState<Tab>("trip");
   const [saved, setSaved] = useState(false);
+  const [editing, setEditing] = useState<RecordState<unknown> | null>(null);
   const [me] = useDeviceSetting<string>("me");
   const state = useLedgerState();
   const status = useSyncStatus();
   const hasPeople = live(state, "person").length > 0;
 
   function onSaved() {
+    setEditing(null);
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   }
@@ -72,7 +77,14 @@ function Main() {
       </header>
       <nav className="tabs">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+          <button
+            key={t.id}
+            className={tab === t.id ? "active" : ""}
+            onClick={() => {
+              setEditing(null);
+              setTab(t.id);
+            }}
+          >
             {t.label}
           </button>
         ))}
@@ -85,11 +97,31 @@ function Main() {
             eintragen.
           </p>
         )}
-        {tab === "trip" && <TripForm me={me} onSaved={onSaved} />}
-        {tab === "expense" && <ExpenseForm me={me} onSaved={onSaved} />}
-        {tab === "entry" && <EntryForm me={me} onSaved={onSaved} />}
-        {tab === "recent" && <Recent />}
-        {tab === "more" && <More />}
+        {editing && (
+          <div className="stack">
+            <h2>Eintrag bearbeiten</h2>
+            {editing.type === "trip" && (
+              <TripForm me={me} existing={editing.value as Trip} onSaved={onSaved} onCancel={() => setEditing(null)} />
+            )}
+            {editing.type === "transaction" && (
+              <ExpenseForm
+                me={me}
+                existing={editing.value as Transaction}
+                onSaved={onSaved}
+                onCancel={() => setEditing(null)}
+              />
+            )}
+            {editing.type === "entry" && (
+              <EntryForm me={me} existing={editing.value as Entry} onSaved={onSaved} onCancel={() => setEditing(null)} />
+            )}
+          </div>
+        )}
+        {!editing && tab === "trip" && <TripForm me={me} onSaved={onSaved} />}
+        {!editing && tab === "expense" && <ExpenseForm me={me} onSaved={onSaved} />}
+        {!editing && tab === "entry" && <EntryForm me={me} onSaved={onSaved} />}
+        {!editing && tab === "recent" && <Recent onEdit={setEditing} />}
+        {!editing && tab === "reports" && <Reports />}
+        {!editing && tab === "more" && <More />}
       </main>
     </div>
   );

@@ -14,7 +14,7 @@ interface Row {
 }
 
 // The latest entries of every kind, newest first, with conflict markers.
-export default function Recent() {
+export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>) => void }) {
   const session = useSession();
   const state = useLedgerState();
 
@@ -98,6 +98,9 @@ export default function Recent() {
                 Beleg {r.receipts.length > 1 ? i + 1 : ""}
               </button>
             ))}
+            <button className="link" onClick={() => onEdit(r.rec)}>
+              Bearbeiten
+            </button>
             <button className="link danger" onClick={() => remove(r)}>
               Löschen
             </button>

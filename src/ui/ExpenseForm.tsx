@@ -3,9 +3,20 @@ import { useLedgerState, useSession } from "../app/hooks";
 import { compressImage, parseAmount, today } from "../app/format";
 import { EXPENSE_CATEGORIES } from "../app/labels";
 import { live } from "../core/state";
+import type { Transaction } from "../core/types";
 import { Area, Check, Select, Text, accountOptions } from "./Field";
 
-export default function ExpenseForm({ me, onSaved }: { me?: string; onSaved: () => void }) {
+export default function ExpenseForm({
+  me,
+  onSaved,
+  existing,
+  onCancel,
+}: {
+  me?: string;
+  onSaved: () => void;
+  existing?: Transaction;
+  onCancel?: () => void;
+}) {
   const session = useSession();
   const state = useLedgerState();
   const persons = live(state, "person");
@@ -13,13 +24,13 @@ export default function ExpenseForm({ me, onSaved }: { me?: string; onSaved: () 
   // Default to the signed-in parent's own account.
   const myAccount = accounts.find((a) => !a.archived && me && a.owners.length === 1 && a.owners[0] === me);
   const initial = () => ({
-    date: today(),
-    amount: "",
-    account: "",
-    category: "medication",
-    payee: "",
-    reimbursable: false,
-    notes: "",
+    date: existing?.date ?? today(),
+    amount: existing ? String(existing.amount).replace(".", ",") : "",
+    account: existing?.account ?? "",
+    category: existing?.category ?? "medication",
+    payee: existing?.payee ?? "",
+    reimbursable: existing?.reimbursable ?? false,
+    notes: existing?.notes ?? "",
   });
   const [f, setF] = useState(initial);
   const [files, setFiles] = useState<File[]>([]);
@@ -39,13 +50,14 @@ export default function ExpenseForm({ me, onSaved }: { me?: string; onSaved: () 
     const form = e.currentTarget;
     setBusy(true);
     try {
-      const receipts: string[] = [];
+      const receipts: string[] = [...(existing?.receipts ?? [])];
       for (const file of files) receipts.push(await session.ledger.addFile(await compressImage(file)));
       await session.ledger.save("transaction", {
+        ...existing,
         ...f,
         account,
         amount,
-        direction: "out",
+        direction: existing?.direction ?? "out",
         receipts,
       });
       setF(initial());
@@ -75,7 +87,7 @@ export default function ExpenseForm({ me, onSaved }: { me?: string; onSaved: () 
       <Select label="Kategorie" value={f.category} onChange={set("category")} options={EXPENSE_CATEGORIES} required />
       <Text label="Empfänger" value={f.payee} onChange={set("payee")} />
       <label>
-        Beleg (Foto oder PDF)
+        {existing?.receipts.length ? `Weiteren Beleg anhängen (${existing.receipts.length} vorhanden)` : "Beleg (Foto oder PDF)"}
         <input
           type="file"
           accept="image/*,application/pdf"
@@ -87,8 +99,13 @@ export default function ExpenseForm({ me, onSaved }: { me?: string; onSaved: () 
       <Area label="Notiz" value={f.notes} onChange={set("notes")} />
       {error && <p className="error">{error}</p>}
       <button type="submit" disabled={busy}>
-        Ausgabe speichern
+        {existing ? "Änderung speichern" : "Ausgabe speichern"}
       </button>
+      {onCancel && (
+        <button type="button" className="secondary" onClick={onCancel}>
+          Abbrechen
+        </button>
+      )}
     </form>
   );
 }
