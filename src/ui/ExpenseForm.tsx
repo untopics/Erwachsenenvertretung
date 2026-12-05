@@ -1,0 +1,94 @@
+import { useState, type FormEvent } from "react";
+import { useLedgerState, useSession } from "../app/hooks";
+import { compressImage, parseAmount, today } from "../app/format";
+import { EXPENSE_CATEGORIES } from "../app/labels";
+import { live } from "../core/state";
+import { Area, Check, Select, Text, accountOptions } from "./Field";
+
+export default function ExpenseForm({ me, onSaved }: { me?: string; onSaved: () => void }) {
+  const session = useSession();
+  const state = useLedgerState();
+  const persons = live(state, "person");
+  const accounts = live(state, "account");
+  // Default to the signed-in parent's own account.
+  const myAccount = accounts.find((a) => !a.archived && me && a.owners.length === 1 && a.owners[0] === me);
+  const initial = () => ({
+    date: today(),
+    amount: "",
+    account: "",
+    category: "medication",
+    payee: "",
+    reimbursable: false,
+    notes: "",
+  });
+  const [f, setF] = useState(initial);
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set =
+    <K extends keyof ReturnType<typeof initial>>(k: K) =>
+    (v: ReturnType<typeof initial>[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
+  const account = f.account || myAccount?.id || "";
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const amount = parseAmount(f.amount);
+    if (!(amount > 0)) return setError("Betrag bitte als Zahl größer 0 angeben, z. B. 12,50.");
+    if (!account) return setError("Bitte das Konto wählen, von dem bezahlt wurde.");
+    const form = e.currentTarget;
+    setBusy(true);
+    try {
+      const receipts: string[] = [];
+      for (const file of files) receipts.push(await session.ledger.addFile(await compressImage(file)));
+      await session.ledger.save("transaction", {
+        ...f,
+        account,
+        amount,
+        direction: "out",
+        receipts,
+      });
+      setF(initial());
+      setFiles([]);
+      form.reset();
+      setError("");
+      onSaved();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <Text label="Datum" type="date" value={f.date} onChange={set("date")} required />
+      <Text label="Betrag in €" inputMode="decimal" value={f.amount} onChange={set("amount")} required placeholder="0,00" />
+      <Select
+        label="Bezahlt von (Konto)"
+        value={account}
+        onChange={set("account")}
+        options={accountOptions(accounts, persons)}
+        empty="Bitte wählen"
+        required
+      />
+      <Select label="Kategorie" value={f.category} onChange={set("category")} options={EXPENSE_CATEGORIES} required />
+      <Text label="Empfänger" value={f.payee} onChange={set("payee")} />
+      <label>
+        Beleg (Foto oder PDF)
+        <input
+          type="file"
+          accept="image/*,application/pdf"
+          multiple
+          onChange={(e) => setFiles([...(e.target.files ?? [])])}
+        />
+      </label>
+      <Check label="Kann erstattet werden (z. B. ÖGK)" checked={f.reimbursable} onChange={set("reimbursable")} />
+      <Area label="Notiz" value={f.notes} onChange={set("notes")} />
+      {error && <p className="error">{error}</p>}
+      <button type="submit" disabled={busy}>
+        Ausgabe speichern
+      </button>
+    </form>
+  );
+}
