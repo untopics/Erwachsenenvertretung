@@ -3,6 +3,7 @@ import { useLedgerState, useSession } from "../app/hooks";
 import { formatDay, formatEuro } from "../app/format";
 import { CATEGORY_LABELS, CONTACT_KINDS, EVENT_TYPES, PURPOSES } from "../app/labels";
 import type { RecordState } from "../core/state";
+import Reminders from "./Reminders";
 import type { Account, Entry, LogEvent, Transaction, Trip } from "../core/types";
 
 interface Row {
@@ -74,8 +75,10 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
     await session.ledger.restore(e);
   }
 
-  if (rows.length === 0) return <p className="hint">Noch keine Einträge.</p>;
   return (
+    <>
+      <Reminders />
+      {rows.length === 0 && <p className="hint">Noch keine Einträge.</p>}
     <ul className="recent">
       {rows.slice(0, 100).map((r) => (
         <li key={r.key}>
@@ -108,6 +111,7 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

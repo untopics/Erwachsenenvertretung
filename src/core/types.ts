@@ -10,7 +10,8 @@ export type RecordType =
   | "entry"
   | "document"
   | "template"
-  | "report";
+  | "report"
+  | "claim";
 
 export const RECORD_TYPES: RecordType[] = [
   "person",
@@ -21,6 +22,7 @@ export const RECORD_TYPES: RecordType[] = [
   "document",
   "template",
   "report",
+  "claim",
 ];
 
 export type Operation = "create" | "update" | "delete";
@@ -116,9 +118,42 @@ export interface RecordMap {
   trip: Trip;
   transaction: Transaction;
   entry: Entry;
-  document: { id: string } & Record<string, unknown>;
+  document: DocumentRecord;
   template: ReportTemplate;
   report: ReportDraft;
+  claim: Claim;
+}
+
+/** Bescheide, letters, status papers. Deadline and validity drive reminders. */
+export interface DocumentRecord {
+  id: string;
+  type: string;
+  title: string;
+  issuer?: string;
+  date?: string;
+  validUntil?: string;
+  deadline?: string;
+  done?: boolean;
+  files: string[];
+  notes?: string;
+}
+
+export type ClaimStatus = "draft" | "submitted" | "paid" | "rejected";
+
+/** A reimbursement claim, e.g. to ÖGK, with the trips and bills it covers. */
+export interface Claim {
+  id: string;
+  office: string;
+  title: string;
+  status: ClaimStatus;
+  submitted?: string;
+  trips: string[];
+  transactions: string[];
+  amountPaid?: number;
+  paidDate?: string;
+  /** The reimbursement transaction created when the claim was paid. */
+  paymentTransaction?: string;
+  notes?: string;
 }
 
 export type SectionSource = "contacts" | "residence" | "health" | "matters_done" | "matters_planned" | "text";
