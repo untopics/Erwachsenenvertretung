@@ -7,6 +7,7 @@ import { ACCOUNT_KINDS, ROLES } from "../app/labels";
 import { setupCode } from "../core/setup";
 import { live } from "../core/state";
 import type { Account, Person } from "../core/types";
+import Documents from "./Documents";
 import { Check, Section, Select, Text, accountLabel, personOptions } from "./Field";
 
 export default function More() {
@@ -14,6 +15,7 @@ export default function More() {
     <div className="stack">
       <SyncCard />
       <WhoAmI />
+      <Documents />
       <People />
       <Accounts />
       <SetupQr />

@@ -79,3 +79,23 @@ export const ACCOUNT_KINDS: Record<string, string> = {
   card: "Karte",
   other: "Sonstiges",
 };
+
+export const DOCUMENT_TYPES: Record<string, string> = {
+  court_decision: "Gerichtsbeschluss (Bestellung)",
+  notice: "Bescheid",
+  letter: "Brief / Schreiben",
+  prescription_fee_exemption: "Rezeptgebührenbefreiung",
+  disability_pass: "Behindertenpass",
+  assessment: "Gutachten",
+  care_allowance: "Pflegegeld-Bescheid",
+  family_allowance: "Familienbeihilfe-Bescheid",
+  insurance: "Versicherung",
+  other: "Sonstiges",
+};
+
+export const CLAIM_STATUS: Record<string, string> = {
+  draft: "Entwurf",
+  submitted: "Eingereicht",
+  paid: "Bezahlt",
+  rejected: "Abgelehnt",
+};
