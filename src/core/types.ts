@@ -11,7 +11,9 @@ export type RecordType =
   | "document"
   | "template"
   | "report"
-  | "claim";
+  | "claim"
+  | "option"
+  | "preset";
 
 export const RECORD_TYPES: RecordType[] = [
   "person",
@@ -23,6 +25,8 @@ export const RECORD_TYPES: RecordType[] = [
   "template",
   "report",
   "claim",
+  "option",
+  "preset",
 ];
 
 export type Operation = "create" | "update" | "delete";
@@ -75,6 +79,10 @@ export interface Trip {
   to: string;
   km: number; // round trip
   purpose: string;
+  purposeLabel?: string;
+  driverName?: string;
+  fromPlace?: string;
+  toPlace?: string;
   representedOnBoard: boolean;
   escortNeeded: boolean;
   confirmationCollected: boolean;
@@ -87,7 +95,9 @@ export interface Transaction {
   amount: number; // always positive
   direction: "out" | "in";
   account: string; // account id: decides whose money it was
+  accountLabel?: string;
   category: string;
+  categoryLabel?: string;
   payee?: string;
   receipts: string[]; // file ids (keyed hashes)
   reimbursable: boolean;
@@ -100,7 +110,14 @@ export type EntryType = "contact" | "matter" | "appointment" | "inpatient_stay" 
 /** Contacts, handled matters, appointments: feed the Lebenssituationsbericht. */
 export interface Entry {
   id: string;
+  /** Built-in behaviour; drives the report sections. */
   type: EntryType;
+  /** The chosen Art option (may be a custom one) and its text at the time. */
+  art?: string;
+  artLabel?: string;
+  personName?: string;
+  contactKindLabel?: string;
+  topicLabel?: string;
   date: string;
   dateEnd?: string;
   person?: string;
@@ -122,12 +139,23 @@ export interface RecordMap {
   template: ReportTemplate;
   report: ReportDraft;
   claim: Claim;
+  option: import("./options").OptionRecord;
+  preset: Preset;
+}
+
+/** A saved template that prefills a form (Fahrt, Geld, Kontakt). */
+export interface Preset {
+  id: string;
+  form: "trip" | "money" | "entry";
+  name: string;
+  values: Record<string, unknown>;
 }
 
 /** Bescheide, letters, status papers. Deadline and validity drive reminders. */
 export interface DocumentRecord {
   id: string;
   type: string;
+  typeLabel?: string;
   title: string;
   issuer?: string;
   date?: string;

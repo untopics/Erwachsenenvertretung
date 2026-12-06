@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
 import { compressImage, parseAmount, today } from "../app/format";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../app/labels";
+import { accountText, labelFor, previousValues } from "../core/options";
 import { live } from "../core/state";
 import type { Transaction } from "../core/types";
 import { Area, Check, Select, Text, accountOptions } from "./Field";
+import { OptionSelect, PresetBar, Suggest, pick } from "./Options";
 
 export default function ExpenseForm({
   me,
@@ -37,6 +38,11 @@ export default function ExpenseForm({
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const payees = previousValues(
+    live(state, "transaction")
+      .filter((t) => t.direction === f.direction)
+      .map((t) => t.payee),
+  );
   const set =
     <K extends keyof ReturnType<typeof initial>>(k: K) =>
     (v: ReturnType<typeof initial>[K]) =>
@@ -49,6 +55,11 @@ export default function ExpenseForm({
     if (!(amount > 0)) return setError("Betrag bitte als Zahl größer 0 angeben, z. B. 12,50.");
     if (!account) return setError("Bitte das Konto wählen, von dem bezahlt wurde.");
     const form = e.currentTarget;
+    const list = f.direction === "in" ? "income_category" : "expense_category";
+    const categoryLabel =
+      existing && existing.category === f.category && existing.direction === f.direction && existing.categoryLabel
+        ? existing.categoryLabel
+        : labelFor(state, list, f.category);
     setBusy(true);
     try {
       const receipts: string[] = [...(existing?.receipts ?? [])];
@@ -57,7 +68,10 @@ export default function ExpenseForm({
         ...existing,
         ...f,
         reimbursable: f.direction === "out" && f.reimbursable,
+        payee: f.payee.trim(),
         account,
+        accountLabel: accountText(state, account),
+        categoryLabel,
         amount,
         direction: f.direction,
         receipts,
@@ -76,6 +90,16 @@ export default function ExpenseForm({
 
   return (
     <form onSubmit={submit}>
+      {!existing && (
+        <PresetBar
+          form="money"
+          onApply={(v) => setF((s) => ({ ...initial(), ...pick(v, s), date: s.date }))}
+          current={() => {
+            const { date: _date, ...rest } = f;
+            return { ...rest, account };
+          }}
+        />
+      )}
       <Select
         label="Art"
         value={f.direction}
@@ -92,8 +116,16 @@ export default function ExpenseForm({
         empty="Bitte wählen"
         required
       />
-      <Select label="Kategorie" value={f.category} onChange={set("category")} options={f.direction === "in" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES} required />
-      <Text label={f.direction === "in" ? "Von (z. B. ÖGK, Finanzamt, PVA)" : "Empfänger"} value={f.payee} onChange={set("payee")} />
+      <OptionSelect
+        key={f.direction}
+        label="Kategorie"
+        list={f.direction === "in" ? "income_category" : "expense_category"}
+        value={f.category}
+        onChange={set("category")}
+        stored={existing?.categoryLabel}
+        required
+      />
+      <Suggest label={f.direction === "in" ? "Von" : "Empfänger"} value={f.payee} onChange={set("payee")} suggestions={payees} />
       <label>
         {existing?.receipts.length ? `Weiteren Beleg anhängen (${existing.receipts.length} vorhanden)` : "Beleg (Foto oder PDF)"}
         <input

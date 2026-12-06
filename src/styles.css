@@ -369,3 +369,53 @@ tr.total td {
   font-size: 0.95rem;
   margin: 0.6rem 0 0.2rem;
 }
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.chip {
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+  width: auto;
+  margin: 0;
+}
+
+.ok-inline {
+  color: #1d6b35;
+  font-size: 0.9rem;
+}
+
+.inline-add {
+  border-left: 3px solid #c9d6e8;
+  padding-left: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.config li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #eee;
+}
+
+.config li .link {
+  margin-left: 0.6rem;
+}
+
+.filter button {
+  flex: 1;
+}
+
+ul.config {
+  padding-left: 0;
+  list-style: none;
+}

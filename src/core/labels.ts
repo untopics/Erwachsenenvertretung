@@ -1,4 +1,4 @@
-// German labels for the select values defined in pb_migrations.
+// Built-in German labels; the parents can rename them (see options.ts).
 export const PURPOSES: Record<string, string> = {
   doctor: "Arzt / Psychiater",
   therapy: "Therapie",

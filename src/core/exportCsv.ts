@@ -1,7 +1,7 @@
 // Yearly CSV exports. Semicolon separator and decimal comma, so the files
 // open directly in Excel with Austrian settings. Starts with a BOM for UTF-8.
 
-import { CATEGORY_LABELS, CONTACT_KINDS, EVENT_TYPES, PURPOSES, TOPICS } from "./labels";
+import { accountText, artText, categoryText, contactKindText, personText, purposeText, topicText } from "./options";
 import { live, type State } from "./state";
 
 type Cell = string | number | boolean | undefined | null;
@@ -25,17 +25,16 @@ function personNames(state: State): Map<string, string> {
 }
 
 export function tripsCsv(state: State, year: number): string {
-  const names = personNames(state);
   const rows = live(state, "trip")
     .filter((t) => inYear(t.date, year))
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((t) => [
       t.date,
-      names.get(t.driver) ?? "",
+      personText(state, t.driver, t.driverName),
       t.from,
       t.to,
       t.km,
-      PURPOSES[t.purpose] ?? t.purpose,
+      purposeText(state, t),
       t.representedOnBoard,
       t.escortNeeded,
       t.confirmationCollected,
@@ -59,9 +58,9 @@ export function transactionsCsv(state: State, year: number): string {
       return [
         t.date,
         t.direction === "out" ? -t.amount : t.amount,
-        CATEGORY_LABELS[t.category] ?? t.category,
+        categoryText(state, t),
         t.payee,
-        acc?.label ?? "",
+        accountText(state, t.account, t.accountLabel),
         acc ? acc.owners.map((o) => names.get(o) ?? "?").join(" + ") : "",
         t.reimbursable,
         t.receipts?.length ?? 0,
@@ -76,16 +75,15 @@ export function transactionsCsv(state: State, year: number): string {
 }
 
 export function entriesCsv(state: State, year: number): string {
-  const names = personNames(state);
   const rows = live(state, "entry")
     .filter((e) => inYear(e.date, year))
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((e) => [
       e.date,
       e.dateEnd,
-      EVENT_TYPES[e.type] ?? e.type,
-      e.contactKind ? CONTACT_KINDS[e.contactKind] : e.topic ? TOPICS[e.topic] : "",
-      e.person ? names.get(e.person) : "",
+      artText(state, e),
+      e.contactKind ? contactKindText(state, e) : e.topic ? topicText(state, e) : "",
+      personText(state, e.person, e.personName),
       e.title,
       e.notes,
       e.followUp,

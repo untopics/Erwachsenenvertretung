@@ -1,10 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
 import { formatDay, formatEuro } from "../app/format";
-import { CATEGORY_LABELS, CONTACT_KINDS, EVENT_TYPES, PURPOSES } from "../app/labels";
+import { accountText, artText, categoryText, contactKindText, purposeText } from "../core/options";
 import type { RecordState } from "../core/state";
 import Reminders from "./Reminders";
-import type { Account, Entry, LogEvent, Transaction, Trip } from "../core/types";
+import type { Entry, LogEvent, Transaction, Trip } from "../core/types";
+
+type Filter = "all" | "trip" | "money" | "entry";
+const FILTERS: [Filter, string][] = [
+  ["all", "Alle"],
+  ["trip", "Fahrt"],
+  ["money", "Geld"],
+  ["entry", "Kontakt"],
+];
+const FILTER_TYPE = { trip: "trip", money: "transaction", entry: "entry" } as const;
 
 interface Row {
   key: string;
@@ -19,9 +28,8 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
   const session = useSession();
   const state = useLedgerState();
 
+  const [filter, setFilter] = useState<Filter>("all");
   const rows = useMemo(() => {
-    const accounts = new Map<string, Account>();
-    for (const r of state.account.values()) if (r.value) accounts.set(r.id, r.value);
     const out: Row[] = [];
     for (const r of state.trip.values()) {
       if (!r.value) continue;
@@ -29,7 +37,7 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
       out.push({
         key: r.id,
         date: t.date,
-        text: `Fahrt ${t.from} → ${t.to}, ${t.km} km (${PURPOSES[t.purpose] ?? t.purpose})`,
+        text: `Fahrt ${t.from} → ${t.to}, ${t.km} km (${purposeText(state, t)})`,
         rec: r,
         receipts: [],
       });
@@ -40,7 +48,7 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
       out.push({
         key: r.id,
         date: t.date,
-        text: `${t.direction === "in" ? "+" : ""}${formatEuro(t.amount)} ${CATEGORY_LABELS[t.category] ?? t.category}${t.payee ? `, ${t.payee}` : ""} · ${accounts.get(t.account)?.label ?? "?"}`,
+        text: `${t.direction === "in" ? "+" : ""}${formatEuro(t.amount)} ${categoryText(state, t)}${t.payee ? `, ${t.payee}` : ""} · ${accountText(state, t.account, t.accountLabel) || "?"}`,
         rec: r,
         receipts: t.receipts ?? [],
       });
@@ -51,13 +59,15 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
       out.push({
         key: r.id,
         date: e.date,
-        text: `${EVENT_TYPES[e.type] ?? e.type}${e.contactKind ? ` (${CONTACT_KINDS[e.contactKind]})` : ""}${e.title ? `: ${e.title}` : ""}`,
+        text: `${artText(state, e)}${e.contactKind ? ` (${contactKindText(state, e)})` : ""}${e.title ? `: ${e.title}` : ""}`,
         rec: r,
         receipts: [],
       });
     }
     return out.sort((a, b) => (a.date === b.date ? (a.rec.head.ts < b.rec.head.ts ? 1 : -1) : a.date < b.date ? 1 : -1));
   }, [state]);
+
+  const shown = filter === "all" ? rows : rows.filter((r) => r.rec.type === FILTER_TYPE[filter]);
 
   async function openFile(id: string) {
     const blob = await session.ledger.getFile(id);
@@ -78,9 +88,16 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
   return (
     <>
       <Reminders />
-      {rows.length === 0 && <p className="hint">Noch keine Einträge.</p>}
+      <div className="row filter no-print">
+        {FILTERS.map(([k, label]) => (
+          <button key={k} className={filter === k ? "" : "secondary"} onClick={() => setFilter(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 && <p className="hint">Noch keine Einträge.</p>}
     <ul className="recent">
-      {rows.slice(0, 100).map((r) => (
+      {shown.slice(0, 200).map((r) => (
         <li key={r.key}>
           <div>
             <span className="date">{formatDay(r.date)}</span> {r.text}
