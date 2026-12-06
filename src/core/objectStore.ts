@@ -25,9 +25,37 @@ export class S3Error extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code = "",
   ) {
     super(message);
   }
+}
+
+const S3_HINTS: Record<string, string> = {
+  AccessDenied:
+    "Zugriff verweigert. IAM-Richtlinie prüfen: s3:ListBucket auf den Bucket selbst (ohne /*), s3:GetObject und s3:PutObject auf bucket/*, und der Bucket-Name in der Richtlinie muss genau stimmen.",
+  InvalidAccessKeyId: "Die Access Key ID ist AWS nicht bekannt oder deaktiviert.",
+  SignatureDoesNotMatch: "Der Secret Access Key passt nicht zur Access Key ID (Tippfehler oder Leerzeichen?).",
+  RequestTimeTooSkewed: "Die Uhr dieses Geräts geht falsch. Datum und Uhrzeit automatisch einstellen.",
+  AuthorizationHeaderMalformed: "Die Region passt nicht zum Bucket.",
+  PermanentRedirect: "Die Region passt nicht zum Bucket.",
+  NoSuchBucket: "Diesen Bucket gibt es nicht. Namen prüfen.",
+  AllAccessDisabled: "Der Zugriff auf diesen Bucket ist gesperrt.",
+};
+
+/** Turns an S3 error response into a readable message. */
+export async function s3Error(what: string, res: Response): Promise<S3Error> {
+  let code = "";
+  let detail = "";
+  try {
+    const xml = await res.text();
+    code = xml.match(/<Code>([^<]*)<\/Code>/)?.[1] ?? "";
+    detail = xml.match(/<Message>([^<]*)<\/Message>/)?.[1] ?? "";
+  } catch {
+    // body not readable
+  }
+  const hint = S3_HINTS[code] ?? detail;
+  return new S3Error(`${what} fehlgeschlagen (${res.status}${code ? ` ${code}` : ""})${hint ? `: ${hint}` : ""}`, res.status, code);
 }
 
 export function parseListResponse(xml: string): { keys: string[]; next: string | null } {
@@ -74,7 +102,7 @@ export class S3Store implements ObjectStore {
       const params = new URLSearchParams({ "list-type": "2", prefix, "max-keys": "1000" });
       if (token) params.set("continuation-token", token);
       const res = await this.client.fetch(`${this.endpoint}/?${params}`, { cache: "no-store" });
-      if (!res.ok) throw new S3Error(`S3-Liste fehlgeschlagen (${res.status})`, res.status);
+      if (!res.ok) throw await s3Error("S3-Liste", res);
       const page = parseListResponse(await res.text());
       keys.push(...page.keys);
       token = page.next;
@@ -85,7 +113,7 @@ export class S3Store implements ObjectStore {
   async get(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
     const res = await this.client.fetch(this.url(key), { cache: "no-store" });
     if (res.status === 404) return null;
-    if (!res.ok) throw new S3Error(`S3-Download fehlgeschlagen (${res.status})`, res.status);
+    if (!res.ok) throw await s3Error("S3-Download", res);
     return new Uint8Array(await res.arrayBuffer());
   }
 
@@ -97,7 +125,7 @@ export class S3Store implements ObjectStore {
     });
     // 412: the object exists. 409: a concurrent conditional write won.
     if (res.status === 412 || res.status === 409) return "exists";
-    if (!res.ok) throw new S3Error(`S3-Upload fehlgeschlagen (${res.status})`, res.status);
+    if (!res.ok) throw await s3Error("S3-Upload", res);
     return "created";
   }
 }

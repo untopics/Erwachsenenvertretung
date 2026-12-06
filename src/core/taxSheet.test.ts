@@ -50,7 +50,7 @@ describe("taxSheet", () => {
 
   it("counts only the parent's own money of that year, minus reimbursements", () => {
     expect(sheet.sole).toMatchObject({ gross: 150, reimbursed: 30, net: 120 });
-    expect(sheet.sole.byCategory).toEqual({ medication: 100, aids: 50 });
+    expect(sheet.sole.byCategory).toEqual({ "Medikamente / Rezeptgebühr": 100, Hilfsmittel: 50 });
     expect(sheet.sole.costs.map((c) => c.id)).toEqual(["t1", "t2"]);
   });
 

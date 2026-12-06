@@ -93,7 +93,7 @@ function Main() {
         {saved && <p className="ok">Gespeichert.</p>}
         {!hasPeople && tab !== "more" && (
           <p className="hint">
-            Noch keine Personen angelegt. Bitte unter „Mehr“ zuerst die Tochter, beide Elternteile und die Konten
+            Noch keine Personen angelegt. Bitte unter „Mehr → Konfig“ zuerst die Tochter, beide Elternteile und die Konten
             eintragen.
           </p>
         )}

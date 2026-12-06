@@ -13,3 +13,17 @@ describe("parseListResponse", () => {
     expect(parseListResponse("<IsTruncated>false</IsTruncated>").next).toBeNull();
   });
 });
+
+describe("s3Error", () => {
+  it("explains common AWS error codes", async () => {
+    const { s3Error } = await import("./objectStore");
+    const res = new Response(
+      "<?xml version='1.0'?><Error><Code>SignatureDoesNotMatch</Code><Message>x</Message></Error>",
+      { status: 403 },
+    );
+    const e = await s3Error("S3-Liste", res);
+    expect(e.code).toBe("SignatureDoesNotMatch");
+    expect(e.message).toContain("403 SignatureDoesNotMatch");
+    expect(e.message).toContain("Secret Access Key");
+  });
+});

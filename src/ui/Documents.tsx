@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
 import { compressImage, formatDay } from "../app/format";
-import { DOCUMENT_TYPES } from "../app/labels";
+import { labelFor } from "../core/options";
+import { OptionSelect } from "./Options";
 import { live } from "../core/state";
 import type { DocumentRecord } from "../core/types";
-import { Area, Check, Section, Select, Text } from "./Field";
+import { Area, Check, Section, Text } from "./Field";
 
 // Bescheide, letters and status papers with deadline and validity.
 export default function Documents() {
   const session = useSession();
-  const docs = live(useLedgerState(), "document").sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  const state = useLedgerState();
+  const docs = live(state, "document").sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   const [adding, setAdding] = useState(false);
 
   async function open(id: string) {
@@ -23,7 +25,7 @@ export default function Documents() {
         {docs.map((d) => (
           <li key={d.id} className={d.done ? "muted" : ""}>
             <div>
-              <strong>{d.title}</strong> <span className="hint">· {DOCUMENT_TYPES[d.type] ?? d.type}</span>
+              <strong>{d.title}</strong> <span className="hint">· {labelFor(state, "document_type", d.type, d.typeLabel)}</span>
             </div>
             <div className="hint">
               {[
@@ -61,6 +63,7 @@ export default function Documents() {
 
 function DocumentForm({ onDone }: { onDone: () => void }) {
   const session = useSession();
+  const state = useLedgerState();
   const [f, setF] = useState({
     type: "notice",
     title: "",
@@ -84,7 +87,7 @@ function DocumentForm({ onDone }: { onDone: () => void }) {
     try {
       const ids: string[] = [];
       for (const file of files) ids.push(await session.ledger.addFile(await compressImage(file)));
-      const doc: Omit<DocumentRecord, "id"> = { ...f, files: ids };
+      const doc: Omit<DocumentRecord, "id"> = { ...f, typeLabel: labelFor(state, "document_type", f.type), files: ids };
       for (const k of ["issuer", "date", "deadline", "validUntil", "notes"] as const) {
         if (!doc[k]) delete doc[k];
       }
@@ -97,7 +100,7 @@ function DocumentForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit}>
-      <Select label="Art" value={f.type} onChange={set("type")} options={DOCUMENT_TYPES} />
+      <OptionSelect label="Art" list="document_type" value={f.type} onChange={set("type")} />
       <Text label="Bezeichnung" value={f.title} onChange={set("title")} required />
       <Text label="Von (Behörde, Gericht, Arzt …)" value={f.issuer} onChange={set("issuer")} />
       <Text label="Datum des Dokuments / gültig ab" type="date" value={f.date} onChange={set("date")} />

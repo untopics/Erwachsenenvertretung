@@ -4,6 +4,7 @@
 // the parents can match the court's format themselves. The generated text
 // is only a draft; the parents edit it before printing.
 
+import { contactKindText, personText, topicText } from "./options";
 import { live, type State } from "./state";
 import type { Entry, ReportTemplate, TemplateSection } from "./types";
 
@@ -63,24 +64,18 @@ export const SECTION_SOURCES: Record<TemplateSection["source"], string> = {
 
 const MONTHS = ["Jän.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."];
 
-const CONTACT_KIND_LABELS: Record<string, [string, string]> = {
-  visit: ["Besuch", "Besuche"],
-  call: ["Telefonat", "Telefonate"],
-  outing: ["Ausflug", "Ausflüge"],
-  living_together: ["Zeitraum Zusammenleben", "Zeiträume Zusammenleben"],
+// Plural forms for the built-in contact kinds (keyed by their default text).
+const CONTACT_PLURALS: Record<string, [string, string]> = {
+  Besuch: ["Besuch", "Besuche"],
+  Telefonat: ["Telefonat", "Telefonate"],
+  Ausflug: ["Ausflug", "Ausflüge"],
+  Zusammenleben: ["Zeitraum Zusammenleben", "Zeiträume Zusammenleben"],
 };
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-const TOPIC_LABELS: Record<string, string> = {
-  housing: "Wohnen",
-  health: "Gesundheit",
-  money: "Geld",
-  authorities: "Behörden",
-  other: "Sonstiges",
-};
 
 export interface GeneratedSection {
   key: string;
@@ -115,7 +110,6 @@ export function generateReport(state: State, year: number, template: ReportTempl
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
   const persons = live(state, "person");
-  const names = new Map(persons.map((p) => [p.id, p.name]));
   const represented = persons.find((p) => p.role === "represented");
   const representatives = persons.filter((p) => p.role === "representative").map((p) => p.name);
   const vars = {
@@ -128,7 +122,7 @@ export function generateReport(state: State, year: number, template: ReportTempl
   const inYear = entries.filter((e) => e.date >= from && e.date <= to);
 
   const sections = template.sections.map((s): GeneratedSection => {
-    const body = buildSection(s, inYear, entries, year, names);
+    const body = buildSection(state, s, inYear, entries, year);
     const intro = fill(s.intro, vars).trim();
     return {
       key: s.key,
@@ -142,21 +136,21 @@ export function generateReport(state: State, year: number, template: ReportTempl
 }
 
 function buildSection(
+  state: State,
   s: TemplateSection,
   inYear: Entry[],
   all: Entry[],
   year: number,
-  names: Map<string, string>,
 ): { text: string; sources: string[] } {
   switch (s.source) {
     case "contacts":
-      return contacts(inYear.filter((e) => e.type === "contact"), names);
+      return contacts(state, inYear.filter((e) => e.type === "contact"));
     case "residence":
       return residence(all.filter((e) => e.type === "residence"), year);
     case "health":
       return health(inYear.filter((e) => e.type === "appointment" || e.type === "inpatient_stay"));
     case "matters_done":
-      return mattersDone(inYear.filter((e) => e.type === "matter"));
+      return mattersDone(state, inYear.filter((e) => e.type === "matter"));
     case "matters_planned":
       return mattersPlanned(inYear.filter((e) => e.type === "matter" && e.followUp?.trim()));
     case "text":
@@ -164,20 +158,21 @@ function buildSection(
   }
 }
 
-function contacts(list: Entry[], names: Map<string, string>) {
+function contacts(state: State, list: Entry[]) {
   if (list.length === 0) return { text: "(Keine Kontakte erfasst.)", sources: [] };
   const byKind = new Map<string, number>();
   const byMonth = new Array(12).fill(0) as number[];
   const byPerson = new Map<string, number>();
   for (const e of list) {
-    const kind = e.contactKind ?? "visit";
+    const kind = e.contactKind ? contactKindText(state, e) : "Besuch";
     byKind.set(kind, (byKind.get(kind) ?? 0) + 1);
     byMonth[Number(e.date.slice(5, 7)) - 1] += 1;
-    if (e.person) byPerson.set(e.person, (byPerson.get(e.person) ?? 0) + 1);
+    const who = personText(state, e.person, e.personName);
+    if (who) byPerson.set(who, (byPerson.get(who) ?? 0) + 1);
   }
   const kinds = [...byKind.entries()].map(([k, n]) => {
-    const [one, many] = CONTACT_KIND_LABELS[k] ?? [k, k];
-    return plural(n, one, many);
+    const forms = CONTACT_PLURALS[k];
+    return forms ? plural(n, forms[0], forms[1]) : `${k}: ${n}`;
   });
   const months = byMonth
     .map((n, i) => (n ? `${MONTHS[i]} ${n}` : ""))
@@ -186,7 +181,7 @@ function contacts(list: Entry[], names: Map<string, string>) {
   const lines = [`Insgesamt ${plural(list.length, "Kontakt", "Kontakte")}: ${kinds.join(", ")}.`, `Nach Monaten: ${months}.`];
   if (byPerson.size > 1) {
     lines.push(
-      `Davon ${[...byPerson.entries()].map(([id, n]) => `${names.get(id) ?? "?"} ${n}`).join(", ")}.`,
+      `Davon ${[...byPerson.entries()].map(([who, n]) => `${who} ${n}`).join(", ")}.`,
     );
   }
   const activeMonths = byMonth.filter(Boolean).length;
@@ -229,10 +224,10 @@ function health(list: Entry[]) {
   return { text: lines.join("\n"), sources: list.map((e) => e.id) };
 }
 
-function mattersDone(list: Entry[]) {
+function mattersDone(state: State, list: Entry[]) {
   if (list.length === 0) return { text: "(Keine Angelegenheiten erfasst.)", sources: [] };
   const lines = list.map((e) => {
-    const topic = e.topic ? `${TOPIC_LABELS[e.topic] ?? e.topic}: ` : "";
+    const topic = e.topic ? `${topicText(state, e)}: ` : "";
     const approval = e.courtApprovalNeeded ? " (gerichtliche Genehmigung nötig)" : "";
     return `- ${formatDay(e.date)} ${topic}${describe(e)}${approval}`;
   });

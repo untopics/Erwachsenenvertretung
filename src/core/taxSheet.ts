@@ -6,6 +6,7 @@
 // by both parents are listed apart, because how they split them is open.
 // Reimbursements received on the same accounts are subtracted.
 
+import { categoryText } from "./options";
 import { ruleValue } from "./rules";
 import { live, type State } from "./state";
 import type { Account, Transaction } from "./types";
@@ -17,6 +18,8 @@ export interface TaxItem {
   date: string;
   amount: number;
   category: string;
+  /** The category text as entered. */
+  categoryLabel: string;
   payee: string;
   account: string;
   receipts: number;
@@ -54,8 +57,9 @@ function emptyPart(): TaxPart {
   return { gross: 0, reimbursed: 0, net: 0, byCategory: {}, costs: [], reimbursements: [], openClaims: [] };
 }
 
-function item(t: Transaction, a: Account): TaxItem {
+function item(state: State, t: Transaction, a: Account): TaxItem {
   return {
+    categoryLabel: categoryText(state, t),
     id: t.id,
     date: t.date,
     amount: t.amount,
@@ -92,11 +96,13 @@ export function taxSheet(state: State, year: number, personId: string): TaxSheet
     const part = a.owners.length > 1 ? parts.joint : parts.sole;
     if (t.direction === "in" && t.category === "reimbursement") {
       part.reimbursed += t.amount;
-      part.reimbursements.push(item(t, a));
+      part.reimbursements.push(item(state, t, a));
     } else if (t.direction === "out" && !NOT_COSTS.has(t.category)) {
       part.gross += t.amount;
-      part.byCategory[t.category] = (part.byCategory[t.category] ?? 0) + t.amount;
-      part.costs.push(item(t, a));
+      // Keyed by the text as entered, so renamed or custom categories show as such.
+      const cat = categoryText(state, t);
+      part.byCategory[cat] = (part.byCategory[cat] ?? 0) + t.amount;
+      part.costs.push(item(state, t, a));
     }
   }
 

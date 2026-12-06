@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDeviceSetting, useLedgerState } from "../app/hooks";
 import { formatDay, formatEuro } from "../app/format";
-import { CATEGORY_LABELS } from "../app/labels";
 import { toCsv } from "../core/exportCsv";
 import { live } from "../core/state";
 import { taxSheet, type TaxPart } from "../core/taxSheet";
@@ -31,13 +30,13 @@ export default function TaxSheetView({ year }: { year: number }) {
     }
   }, [state, year, personId]);
 
-  if (!sheet) return <p className="hint">Bitte zuerst unter „Mehr“ die Elternteile anlegen.</p>;
+  if (!sheet) return <p className="hint">Bitte zuerst unter „Mehr → Konfig“ die Elternteile anlegen.</p>;
 
   function downloadCsv() {
     const rows = [...sheet!.sole.costs, ...sheet!.joint.costs].map((c) => [
       c.date,
       c.amount,
-      CATEGORY_LABELS[c.category] ?? c.category,
+      c.categoryLabel,
       c.payee,
       c.account,
       c.receipts,
@@ -109,7 +108,7 @@ function Part({ title, part }: { title: string; part: TaxPart }) {
         <tbody>
           {Object.entries(part.byCategory).map(([k, v]) => (
             <tr key={k}>
-              <td>{CATEGORY_LABELS[k] ?? k}</td>
+              <td>{k}</td>
               <td className="num">{formatEuro(v)}</td>
             </tr>
           ))}
@@ -143,7 +142,7 @@ function Part({ title, part }: { title: string; part: TaxPart }) {
                 <tr key={c.id}>
                   <td>{formatDay(c.date)}</td>
                   <td>
-                    {c.payee || CATEGORY_LABELS[c.category]}
+                    {c.payee || c.categoryLabel}
                     <span className="hint"> · {c.receipts ? `${c.receipts} Beleg` : "ohne Beleg"} · {c.id.slice(0, 6)}</span>
                   </td>
                   <td className="num">{formatEuro(c.amount)}</td>
