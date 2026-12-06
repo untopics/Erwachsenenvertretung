@@ -5,7 +5,7 @@ import { accountText, labelFor, previousValues } from "../core/options";
 import { live } from "../core/state";
 import type { Transaction } from "../core/types";
 import { Area, Check, Select, Text, accountOptions } from "./Field";
-import { OptionSelect, PresetBar, Suggest, pick } from "./Options";
+import { OptionSelect, usePresets, Suggest, pick } from "./Options";
 
 export default function ExpenseForm({
   me,
@@ -49,6 +49,16 @@ export default function ExpenseForm({
       setF((s) => ({ ...s, [k]: v }));
   const account = f.account || myAccount?.id || "";
 
+  const presets = usePresets({
+    form: "money",
+    onApply: (v) => setF((s) => ({ ...initial(), ...pick(v, s), date: s.date })),
+    current: () => {
+      const { date: _date, ...rest } = f;
+      return { ...rest, account };
+    },
+    onClear: () => setF((s) => ({ ...initial(), date: s.date })),
+  });
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const amount = parseAmount(f.amount);
@@ -80,6 +90,7 @@ export default function ExpenseForm({
       setFiles([]);
       form.reset();
       setError("");
+      presets.clear();
       onSaved();
     } catch (err) {
       setError(String(err));
@@ -90,16 +101,7 @@ export default function ExpenseForm({
 
   return (
     <form onSubmit={submit}>
-      {!existing && (
-        <PresetBar
-          form="money"
-          onApply={(v) => setF((s) => ({ ...initial(), ...pick(v, s), date: s.date }))}
-          current={() => {
-            const { date: _date, ...rest } = f;
-            return { ...rest, account };
-          }}
-        />
-      )}
+      {!existing && presets.top}
       <Select
         label="Art"
         value={f.direction}
@@ -148,6 +150,7 @@ export default function ExpenseForm({
           Abbrechen
         </button>
       )}
+      {!existing && presets.bottom}
     </form>
   );
 }

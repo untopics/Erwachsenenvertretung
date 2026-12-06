@@ -5,7 +5,7 @@ import { labelFor, options, personText, previousValues } from "../core/options";
 import { live } from "../core/state";
 import type { Trip } from "../core/types";
 import { Area, Check, Select, Text, personOptions } from "./Field";
-import { OptionSelect, PresetBar, Suggest, pick } from "./Options";
+import { OptionSelect, usePresets, Suggest, pick } from "./Options";
 
 export default function TripForm({
   me,
@@ -49,6 +49,16 @@ export default function TripForm({
 
   const placeId = (text: string) => places.find((p) => p.label.toLowerCase() === text.trim().toLowerCase())?.value;
 
+  const presets = usePresets({
+    form: "trip",
+    onApply: apply,
+    current: () => {
+      const { date: _date, ...rest } = f;
+      return rest;
+    },
+    onClear: () => setF((s) => ({ ...initial(), date: s.date })),
+  });
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const km = Number(f.km.replace(",", "."));
@@ -75,6 +85,7 @@ export default function TripForm({
     setError("");
     try {
       await session.ledger.save("trip", trip);
+      presets.clear();
       onSaved();
     } catch (err) {
       setError(String(err));
@@ -87,16 +98,7 @@ export default function TripForm({
 
   return (
     <form onSubmit={submit}>
-      {!existing && (
-        <PresetBar
-          form="trip"
-          onApply={apply}
-          current={() => {
-            const { date: _date, ...rest } = f;
-            return rest;
-          }}
-        />
-      )}
+      {!existing && presets.top}
       <Text label="Datum" type="date" value={f.date} onChange={set("date")} required />
       <Select
         label="Fahrer"
@@ -125,6 +127,7 @@ export default function TripForm({
           Abbrechen
         </button>
       )}
+      {!existing && presets.bottom}
     </form>
   );
 }
