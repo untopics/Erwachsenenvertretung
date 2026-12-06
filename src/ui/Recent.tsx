@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
 import { formatDay, formatEuro } from "../app/format";
-import { accountText, artText, categoryText, contactKindText, purposeText } from "../core/options";
+import { accountText, artText, categoryText, contactKindText, personText, purposeText, topicText } from "../core/options";
 import type { RecordState } from "../core/state";
 import Reminders from "./Reminders";
 import type { Entry, LogEvent, Transaction, Trip } from "../core/types";
@@ -15,9 +15,19 @@ const FILTERS: [Filter, string][] = [
 ];
 const FILTER_TYPE = { trip: "trip", money: "transaction", entry: "entry" } as const;
 
+const KIND_LABEL = { trip: "Fahrt", money: "Geld", entry: "Kontakt" } as const;
+
 interface Row {
   key: string;
   date: string;
+  kind: keyof typeof KIND_LABEL;
+  /** The main fact, in bold: route, payee, title. */
+  main: string;
+  /** The key figure on the right: km or amount. */
+  figure?: string;
+  figureClass?: string;
+  /** Secondary facts as tags: purpose, category, account, person. */
+  tags: string[];
   text: string;
   rec: RecordState<unknown>;
   receipts: string[];
@@ -37,6 +47,10 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
       out.push({
         key: r.id,
         date: t.date,
+        kind: "trip",
+        main: `${t.from} → ${t.to}`,
+        figure: `${String(t.km).replace(".", ",")} km`,
+        tags: [purposeText(state, t), personText(state, t.driver, t.driverName)].filter(Boolean),
         text: `Fahrt ${t.from} → ${t.to}, ${t.km} km (${purposeText(state, t)})`,
         rec: r,
         receipts: [],
@@ -48,6 +62,15 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
       out.push({
         key: r.id,
         date: t.date,
+        kind: "money",
+        main: t.payee || categoryText(state, t),
+        figure: `${t.direction === "in" ? "+ " : "− "}${formatEuro(t.amount)}`,
+        figureClass: t.direction === "in" ? "in" : "out",
+        tags: [
+          ...(t.payee ? [categoryText(state, t)] : []),
+          accountText(state, t.account, t.accountLabel) || "?",
+          ...(t.reimbursable ? ["erstattbar"] : []),
+        ],
         text: `${t.direction === "in" ? "+" : ""}${formatEuro(t.amount)} ${categoryText(state, t)}${t.payee ? `, ${t.payee}` : ""} · ${accountText(state, t.account, t.accountLabel) || "?"}`,
         rec: r,
         receipts: t.receipts ?? [],
@@ -59,6 +82,15 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
       out.push({
         key: r.id,
         date: e.date,
+        kind: "entry",
+        main: e.title || artText(state, e),
+        figure: e.dateEnd ? `bis ${formatDay(e.dateEnd)}` : undefined,
+        tags: [
+          ...(e.title ? [artText(state, e)] : []),
+          ...(e.contactKind ? [contactKindText(state, e)] : []),
+          ...(e.topic && e.type === "matter" ? [topicText(state, e)] : []),
+          personText(state, e.person, e.personName),
+        ].filter(Boolean),
         text: `${artText(state, e)}${e.contactKind ? ` (${contactKindText(state, e)})` : ""}${e.title ? `: ${e.title}` : ""}`,
         rec: r,
         receipts: [],
@@ -99,9 +131,21 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
     <ul className="recent">
       {shown.slice(0, 200).map((r) => (
         <li key={r.key}>
-          <div>
-            <span className="date">{formatDay(r.date)}</span> {r.text}
+          <div className="head">
+            <span className={`kind ${r.kind}`}>{KIND_LABEL[r.kind]}</span>
+            <span className="date">{formatDay(r.date)}</span>
+            {r.figure && <span className={`figure ${r.figureClass ?? ""}`}>{r.figure}</span>}
           </div>
+          <div className="main">{r.main}</div>
+          {r.tags.length > 0 && (
+            <div className="tags">
+              {r.tags.map((t, i) => (
+                <span key={i} className="tag">
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
           {r.rec.conflicts.length > 0 && (
             <div className="conflict">
               Auf zwei Geräten geändert.{" "}

@@ -420,3 +420,75 @@ ul.config {
   padding-left: 0;
   list-style: none;
 }
+
+/* Verlauf: kind, date and key figure on one line, main fact in bold, the rest as tags. */
+.recent .head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recent .head .date {
+  margin-right: 0;
+  font-size: 0.9rem;
+}
+
+.recent .kind {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.3rem;
+}
+
+.recent .kind.trip {
+  background: #e3eefa;
+  color: #1f4e79;
+}
+
+.recent .kind.money {
+  background: #e4f4e8;
+  color: #1d6b35;
+}
+
+.recent .kind.entry {
+  background: #f1e8f7;
+  color: #6a2c8c;
+}
+
+.recent .figure {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recent .figure.in {
+  color: #1d6b35;
+}
+
+.recent .figure.out {
+  color: #9b1c1c;
+}
+
+.recent .main {
+  font-weight: 600;
+  font-size: 1.05rem;
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.recent .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.recent .tag {
+  font-size: 0.8rem;
+  background: #f0f2f5;
+  color: #444;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+}
