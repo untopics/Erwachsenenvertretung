@@ -5,7 +5,7 @@ import { entryKind, labelFor, personText, type OptionList } from "../core/option
 import { live } from "../core/state";
 import type { Entry } from "../core/types";
 import { Area, Check, Select, Text, personOptions } from "./Field";
-import { OptionSelect, PresetBar, pick } from "./Options";
+import { OptionSelect, usePresets, pick } from "./Options";
 
 // Contacts and handled matters feed the Lebenssituationsbericht.
 export default function EntryForm({
@@ -47,6 +47,16 @@ export default function EntryForm({
   const text = (list: OptionList, value: string, old?: string, oldText?: string) =>
     old === value && oldText ? oldText : labelFor(state, list, value);
 
+  const presets = usePresets({
+    form: "entry",
+    onApply: (v) => setF((s) => ({ ...initial(), ...pick(v, s), date: s.date, dateEnd: "" })),
+    current: () => {
+      const { date: _date, dateEnd: _end, ...rest } = f;
+      return rest;
+    },
+    onClear: () => setF((s) => ({ ...initial(), date: s.date })),
+  });
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const person = f.person || me || "";
@@ -76,6 +86,7 @@ export default function EntryForm({
     setError("");
     try {
       await session.ledger.save("entry", entry);
+      presets.clear();
       onSaved();
     } catch (err) {
       setError(String(err));
@@ -84,16 +95,7 @@ export default function EntryForm({
 
   return (
     <form onSubmit={submit}>
-      {!existing && (
-        <PresetBar
-          form="entry"
-          onApply={(v) => setF((s) => ({ ...initial(), ...pick(v, s), date: s.date, dateEnd: "" }))}
-          current={() => {
-            const { date: _date, dateEnd: _end, ...rest } = f;
-            return rest;
-          }}
-        />
-      )}
+      {!existing && presets.top}
       <OptionSelect label="Art" list="entry_type" value={f.art} onChange={set("art")} stored={existing?.artLabel} required />
       <Text label={type === "inpatient_stay" ? "Von" : "Datum"} type="date" value={f.date} onChange={set("date")} required />
       {type === "inpatient_stay" && <Text label="Bis" type="date" value={f.dateEnd} onChange={set("dateEnd")} />}
@@ -140,6 +142,7 @@ export default function EntryForm({
           Abbrechen
         </button>
       )}
+      {!existing && presets.bottom}
     </form>
   );
 }

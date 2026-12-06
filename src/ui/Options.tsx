@@ -135,42 +135,102 @@ export function Suggest(props: {
   );
 }
 
-/** Saved templates for a form: tap to prefill, then save. */
-export function PresetBar(props: {
+/**
+ * Saved templates for a form. `top` is a dropdown that prefills the form;
+ * `bottom` holds the rarely used actions: save as new template, or, with a
+ * template selected, update it, delete it or unselect it.
+ */
+export function usePresets(props: {
   form: Preset["form"];
   onApply: (values: Record<string, unknown>) => void;
   current: () => Record<string, unknown>;
+  onClear?: () => void;
 }) {
   const session = useSession();
   const presets = live(useLedgerState(), "preset")
     .filter((p) => p.form === props.form)
     .sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const [selected, setSelected] = useState("");
   const [msg, setMsg] = useState("");
+  const chosen = presets.find((p) => p.id === selected);
 
-  async function saveCurrent() {
-    const name = prompt("Name der Vorlage (z. B. „Therapie Mittwoch“):")?.trim();
-    if (!name) return;
-    const existing = presets.find((p) => p.name === name);
-    if (existing && !confirm(`Vorlage „${name}“ überschreiben?`)) return;
-    await session.ledger.save("preset", { id: existing?.id, form: props.form, name, values: props.current() });
-    setMsg(`Vorlage „${name}“ gespeichert.`);
+  function flash(text: string) {
+    setMsg(text);
     setTimeout(() => setMsg(""), 2500);
   }
 
-  return (
+  function choose(id: string) {
+    setSelected(id);
+    const p = presets.find((x) => x.id === id);
+    if (p) props.onApply(p.values);
+    else props.onClear?.();
+  }
+
+  async function saveNew() {
+    const name = prompt("Name der Vorlage (z. B. „Therapie Mittwoch“):")?.trim();
+    if (!name) return;
+    const existing = presets.find((p) => p.name === name);
+    if (existing && !confirm(`Vorlage „${name}“ gibt es schon. Überschreiben?`)) return;
+    const id = await session.ledger.save("preset", { id: existing?.id, form: props.form, name, values: props.current() });
+    setSelected(id);
+    flash(`Vorlage „${name}“ gespeichert.`);
+  }
+
+  async function update() {
+    if (!chosen) return;
+    const name = prompt("Vorlage mit den aktuellen Werten aktualisieren. Name:", chosen.name)?.trim();
+    if (!name) return;
+    await session.ledger.save("preset", { ...chosen, name, values: props.current() });
+    flash(`Vorlage „${name}“ aktualisiert.`);
+  }
+
+  async function remove() {
+    if (!chosen || !confirm(`Vorlage „${chosen.name}“ löschen?`)) return;
+    await session.ledger.remove("preset", chosen.id);
+    setSelected("");
+    flash("Vorlage gelöscht.");
+  }
+
+  const top =
+    presets.length > 0 ? (
+      <label>
+        Vorlage
+        <select value={chosen ? selected : ""} onChange={(e) => choose(e.target.value)}>
+          <option value="">— keine —</option>
+          {presets.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
+
+  const bottom = (
     <div className="presets">
-      {presets.length > 0 && <span className="hint">Vorlagen:</span>}
-      {presets.map((p) => (
-        <button key={p.id} type="button" className="chip" onClick={() => props.onApply(p.values)}>
-          {p.name}
+      {chosen ? (
+        <>
+          <span className="hint">Vorlage „{chosen.name}“:</span>
+          <button type="button" className="link" onClick={() => void update()}>
+            Aktualisieren
+          </button>
+          <button type="button" className="link danger" onClick={() => void remove()}>
+            Löschen
+          </button>
+          <button type="button" className="link" onClick={() => choose("")}>
+            Auswahl aufheben
+          </button>
+        </>
+      ) : (
+        <button type="button" className="link" onClick={() => void saveNew()}>
+          Als Vorlage speichern
         </button>
-      ))}
-      <button type="button" className="link" onClick={() => void saveCurrent()}>
-        Als Vorlage speichern
-      </button>
+      )}
       {msg && <span className="ok-inline">{msg}</span>}
     </div>
   );
+
+  return { top, bottom, clear: () => setSelected("") };
 }
 
 /** Only the template values whose type fits the form's fields. */
