@@ -25,12 +25,12 @@ const tx = (id: string, p: Record<string, unknown>) =>
 
 const state = buildState([
   create("person", "kid", { name: "Tochter T", role: "represented" }),
-  create("person", "k", { name: "Karin K", role: "representative" }),
-  create("person", "f", { name: "Franz F", role: "representative" }),
-  create("account", "ak", { label: "Giro Karin", owners: ["k"], kind: "bank" }),
+  create("person", "k", { name: "Elternteil A", role: "representative" }),
+  create("person", "f", { name: "Elternteil B", role: "representative" }),
+  create("account", "ak", { label: "Giro A", owners: ["k"], kind: "bank" }),
   create("account", "aj", { label: "Gemeinsam", owners: ["k", "f"], kind: "bank" }),
   create("account", "ad", { label: "Konto Tochter", owners: ["kid"], kind: "bank" }),
-  create("account", "af", { label: "Giro Franz", owners: ["f"], kind: "bank" }),
+  create("account", "af", { label: "Giro B", owners: ["f"], kind: "bank" }),
   tx("t1", { date: "2026-03-01", amount: 100, account: "ak", category: "medication", receipts: ["x"] }),
   tx("t2", { date: "2026-03-02", amount: 50, account: "ak", category: "aids", reimbursable: true }),
   tx("t3", { date: "2026-03-03", amount: 30, account: "ak", category: "reimbursement", direction: "in" }),
@@ -50,7 +50,7 @@ describe("taxSheet", () => {
 
   it("counts only the parent's own money of that year, minus reimbursements", () => {
     expect(sheet.sole).toMatchObject({ gross: 150, reimbursed: 30, net: 120 });
-    expect(sheet.sole.byCategory).toEqual({ medication: 100, aids: 50 });
+    expect(sheet.sole.byCategory).toEqual({ "Medikamente / Rezeptgebühr": 100, Hilfsmittel: 50 });
     expect(sheet.sole.costs.map((c) => c.id)).toEqual(["t1", "t2"]);
   });
 

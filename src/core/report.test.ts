@@ -22,9 +22,9 @@ function create(type: RecordType, recordId: string, payload: Record<string, unkn
 
 const events = [
   create("person", "kid", { name: "Tochter T", role: "represented" }),
-  create("person", "k", { name: "Karin K", role: "representative" }),
-  create("person", "f", { name: "Franz F", role: "representative" }),
-  create("account", "acc", { label: "Giro Karin", owners: ["k"], kind: "bank" }),
+  create("person", "k", { name: "Elternteil A", role: "representative" }),
+  create("person", "f", { name: "Elternteil B", role: "representative" }),
+  create("account", "acc", { label: "Giro A", owners: ["k"], kind: "bank" }),
   create("entry", "c1", { type: "contact", date: "2026-01-05", contactKind: "visit", person: "k" }),
   create("entry", "c2", { type: "contact", date: "2026-01-20", contactKind: "call", person: "f" }),
   create("entry", "c3", { type: "contact", date: "2026-03-02", contactKind: "visit", person: "k" }),
@@ -56,14 +56,14 @@ describe("generateReport", () => {
 
   it("fills title and names from the template", () => {
     expect(report.title).toBe("Bericht über die Lebenssituation von Tochter T im Jahr 2026");
-    expect(section("contacts").text).toContain("Karin K und Franz F");
+    expect(section("contacts").text).toContain("Elternteil A und Elternteil B");
   });
 
   it("counts only the year's contacts, by kind and month", () => {
     const text = section("contacts").text;
     expect(text).toContain("Insgesamt 3 Kontakte: 2 Besuche, 1 Telefonat.");
     expect(text).toContain("Jän. 2, März 1");
-    expect(text).toContain("Davon Karin K 2, Franz F 1.");
+    expect(text).toContain("Davon Elternteil A 2, Elternteil B 1.");
     expect(section("contacts").sources).toEqual(["c1", "c2", "c3"]);
   });
 
@@ -92,7 +92,7 @@ describe("CSV export", () => {
   it("writes Excel-friendly rows with whose money it was", () => {
     const csv = transactionsCsv(buildState(events), 2026);
     expect(csv.startsWith("﻿Datum;Betrag;")).toBe(true);
-    expect(csv).toContain('2026-02-01;-12,5;Medikamente / Rezeptgebühr;"Apotheke ""Zur Linde""";Giro Karin;Karin K;nein;1;;t1');
+    expect(csv).toContain('2026-02-01;-12,5;Medikamente / Rezeptgebühr;"Apotheke ""Zur Linde""";Giro A;Elternteil A;nein;1;;t1');
   });
 
   it("exports only the chosen year", () => {

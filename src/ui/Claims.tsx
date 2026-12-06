@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useDeviceSetting, useLedgerState, useSession } from "../app/hooks";
 import { formatDay, formatEuro, parseAmount, today } from "../app/format";
-import { CATEGORY_LABELS, CLAIM_STATUS, PURPOSES } from "../app/labels";
+import { CLAIM_STATUS } from "../app/labels";
+import { categoryText, purposeText } from "../core/options";
 import { claimEstimate, oegkCandidates } from "../core/claims";
 import { live } from "../core/state";
 import type { Claim } from "../core/types";
@@ -51,7 +52,7 @@ export default function Claims({ year }: { year: number }) {
               <label className="check">
                 <input type="checkbox" disabled={!c.eligible} checked={picked.has(c.trip.id)} onChange={() => toggle(c.trip.id)} />
                 {formatDay(c.trip.date)} Fahrt {c.trip.from} → {c.trip.to}, {c.oneWayKm} km einfach (
-                {PURPOSES[c.trip.purpose] ?? c.trip.purpose})
+                {purposeText(state, c.trip)})
                 {c.estimate !== null && <span className="hint"> · ca. {formatEuro(c.estimate)}</span>}
               </label>
               {c.missing.length > 0 && <div className="hint">Fehlt: {c.missing.join("; ")}</div>}
@@ -61,7 +62,7 @@ export default function Claims({ year }: { year: number }) {
             <li key={b.id}>
               <label className="check">
                 <input type="checkbox" checked={picked.has(b.id)} onChange={() => toggle(b.id)} />
-                {formatDay(b.date)} {b.payee || CATEGORY_LABELS[b.category]} {formatEuro(b.amount)}
+                {formatDay(b.date)} {b.payee || categoryText(state, b)} {formatEuro(b.amount)}
                 <span className="hint"> · {b.receipts.length ? "mit Beleg" : "Beleg fehlt"}</span>
               </label>
             </li>
@@ -145,7 +146,7 @@ function ClaimCard({ claim }: { claim: Claim }) {
           <ul className="plain">
             {bills.map((b) => (
               <li key={b.id}>
-                {formatDay(b.date)}: {b.payee || CATEGORY_LABELS[b.category]}, {formatEuro(b.amount)}
+                {formatDay(b.date)}: {b.payee || categoryText(state, b)}, {formatEuro(b.amount)}
               </li>
             ))}
           </ul>

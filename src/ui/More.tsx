@@ -3,23 +3,40 @@ import QRCode from "qrcode";
 import { useDeviceSetting, useLedgerState, useSession, useSyncStatus } from "../app/hooks";
 import { checkPin, saveConfig } from "../app/session";
 import { S3Store } from "../core/objectStore";
-import { ACCOUNT_KINDS, ROLES } from "../app/labels";
 import { setupCode } from "../core/setup";
 import { live } from "../core/state";
-import type { Account, Person } from "../core/types";
+import Config from "./Config";
 import Documents from "./Documents";
-import { Check, Section, Select, Text, accountLabel, personOptions } from "./Field";
+import { Section, Select, Text, personOptions } from "./Field";
+
+type View = "docs" | "config" | "setup";
 
 export default function More() {
+  const [view, setView] = useState<View>("docs");
+  const views: [View, string][] = [
+    ["docs", "Dokumente"],
+    ["config", "Konfig"],
+    ["setup", "Setup"],
+  ];
   return (
     <div className="stack">
-      <SyncCard />
-      <WhoAmI />
-      <Documents />
-      <People />
-      <Accounts />
-      <SetupQr />
-      <ReplaceKey />
+      <div className="row no-print">
+        {views.map(([k, label]) => (
+          <button key={k} className={view === k ? "" : "secondary"} onClick={() => setView(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "docs" && <Documents />}
+      {view === "config" && <Config />}
+      {view === "setup" && (
+        <>
+          <SyncCard />
+          <WhoAmI />
+          <SetupQr />
+          <ReplaceKey />
+        </>
+      )}
     </div>
   );
 }
@@ -62,104 +79,6 @@ function WhoAmI() {
         empty="—"
       />
       <p className="hint">Wird als Vorgabe für Fahrer, Konto und Kontakte verwendet.</p>
-    </Section>
-  );
-}
-
-function People() {
-  const session = useSession();
-  const persons = live(useLedgerState(), "person");
-  const [name, setName] = useState("");
-  const [role, setRole] = useState<Person["role"]>("representative");
-  const [error, setError] = useState("");
-
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    if (role === "represented" && persons.some((p) => p.role === "represented")) {
-      return setError("Es gibt schon eine vertretene Person.");
-    }
-    setName("");
-    setError("");
-    await session.ledger.save("person", { name: name.trim(), role });
-  }
-
-  return (
-    <Section title="Personen">
-      <ul className="plain">
-        {persons.map((p) => (
-          <li key={p.id}>
-            {p.name} <span className="hint">· {ROLES[p.role]}</span>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={add}>
-        <Text label="Name" value={name} onChange={setName} required />
-        <Select label="Rolle" value={role} onChange={(v) => setRole(v as Person["role"])} options={ROLES} />
-        {error && <p className="error">{error}</p>}
-        <button type="submit">Person hinzufügen</button>
-      </form>
-    </Section>
-  );
-}
-
-function Accounts() {
-  const session = useSession();
-  const state = useLedgerState();
-  const persons = live(state, "person");
-  const accounts = live(state, "account");
-  const [label, setLabel] = useState("");
-  const [kind, setKind] = useState<Account["kind"]>("bank");
-  const [owners, setOwners] = useState<string[]>([]);
-  const [error, setError] = useState("");
-
-  const represented = new Set(persons.filter((p) => p.role === "represented").map((p) => p.id));
-
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    if (owners.length === 0) return setError("Bitte mindestens einen Besitzer wählen.");
-    // Keep the represented person's money apart from the parents' money.
-    if (owners.some((o) => represented.has(o)) && owners.length > 1) {
-      return setError("Ein Konto der vertretenen Person darf keinen weiteren Besitzer haben.");
-    }
-    setLabel("");
-    setOwners([]);
-    setError("");
-    await session.ledger.save("account", { label: label.trim(), kind, owners });
-  }
-
-  async function archive(a: Account) {
-    await session.ledger.save("account", { ...a, archived: !a.archived });
-  }
-
-  return (
-    <Section title="Konten (wessen Geld?)">
-      <ul className="plain">
-        {accounts.map((a) => (
-          <li key={a.id} className={a.archived ? "muted" : ""}>
-            {accountLabel(a, persons)} <span className="hint">· {ACCOUNT_KINDS[a.kind]}</span>{" "}
-            <button className="link" onClick={() => archive(a)}>
-              {a.archived ? "reaktivieren" : "archivieren"}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={add}>
-        <Text label="Bezeichnung" value={label} onChange={setLabel} required placeholder="z. B. Girokonto Karin" />
-        <Select label="Art" value={kind} onChange={(v) => setKind(v as Account["kind"])} options={ACCOUNT_KINDS} />
-        <fieldset>
-          <legend>Besitzer</legend>
-          {persons.map((p) => (
-            <Check
-              key={p.id}
-              label={p.name}
-              checked={owners.includes(p.id)}
-              onChange={(on) => setOwners((o) => (on ? [...o, p.id] : o.filter((x) => x !== p.id)))}
-            />
-          ))}
-        </fieldset>
-        {error && <p className="error">{error}</p>}
-        <button type="submit">Konto hinzufügen</button>
-      </form>
     </Section>
   );
 }

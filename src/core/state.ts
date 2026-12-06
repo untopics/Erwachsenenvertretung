@@ -35,6 +35,8 @@ export function emptyState(): State {
     template: new Map(),
     report: new Map(),
     claim: new Map(),
+    option: new Map(),
+    preset: new Map(),
   };
 }
 

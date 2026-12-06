@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
 import { today } from "../app/format";
-import { CONTACT_KINDS, EVENT_TYPES, TOPICS } from "../app/labels";
+import { entryKind, labelFor, personText, type OptionList } from "../core/options";
 import { live } from "../core/state";
 import type { Entry } from "../core/types";
 import { Area, Check, Select, Text, personOptions } from "./Field";
+import { OptionSelect, PresetBar, pick } from "./Options";
 
 // Contacts and handled matters feed the Lebenssituationsbericht.
 export default function EntryForm({
@@ -19,9 +20,10 @@ export default function EntryForm({
   onCancel?: () => void;
 }) {
   const session = useSession();
-  const persons = live(useLedgerState(), "person");
+  const state = useLedgerState();
+  const persons = live(state, "person");
   const initial = () => ({
-    type: (existing?.type ?? "contact") as string,
+    art: (existing?.art ?? existing?.type ?? "contact") as string,
     date: existing?.date ?? today(),
     dateEnd: existing?.dateEnd ?? "",
     person: existing?.person ?? "",
@@ -39,27 +41,41 @@ export default function EntryForm({
     (v: ReturnType<typeof initial>[K]) =>
       setF((s) => ({ ...s, [k]: v }));
 
+  const type = entryKind(state, f.art);
+
+  // Keep the text shown when the entry was made, unless the choice changed.
+  const text = (list: OptionList, value: string, old?: string, oldText?: string) =>
+    old === value && oldText ? oldText : labelFor(state, list, value);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const person = f.person || me || "";
     const entry: Record<string, unknown> = {
       id: existing?.id,
-      type: f.type,
+      type,
+      art: f.art,
+      artLabel: text("entry_type", f.art, existing?.art ?? existing?.type, existing?.artLabel),
       date: f.date,
-      person: f.person || me || "",
+      person,
+      personName: personText(state, person),
       title: f.title,
       notes: f.notes,
     };
-    if (f.type === "contact") entry.contactKind = f.contactKind;
-    if (f.type === "inpatient_stay" && f.dateEnd) entry.dateEnd = f.dateEnd;
-    if (f.type === "matter") {
+    if (type === "contact") {
+      entry.contactKind = f.contactKind;
+      entry.contactKindLabel = text("contact_kind", f.contactKind, existing?.contactKind, existing?.contactKindLabel);
+    }
+    if (type === "inpatient_stay" && f.dateEnd) entry.dateEnd = f.dateEnd;
+    if (type === "matter") {
       entry.topic = f.topic;
+      entry.topicLabel = text("topic", f.topic, existing?.topic, existing?.topicLabel);
       entry.followUp = f.followUp;
       entry.courtApprovalNeeded = f.courtApprovalNeeded;
     }
+    setF(initial());
+    setError("");
     try {
       await session.ledger.save("entry", entry);
-      setF(initial());
-      setError("");
       onSaved();
     } catch (err) {
       setError(String(err));
@@ -68,9 +84,19 @@ export default function EntryForm({
 
   return (
     <form onSubmit={submit}>
-      <Select label="Art" value={f.type} onChange={set("type")} options={EVENT_TYPES} required />
-      <Text label={f.type === "inpatient_stay" ? "Von" : "Datum"} type="date" value={f.date} onChange={set("date")} required />
-      {f.type === "inpatient_stay" && <Text label="Bis" type="date" value={f.dateEnd} onChange={set("dateEnd")} />}
+      {!existing && (
+        <PresetBar
+          form="entry"
+          onApply={(v) => setF((s) => ({ ...initial(), ...pick(v, s), date: s.date, dateEnd: "" }))}
+          current={() => {
+            const { date: _date, dateEnd: _end, ...rest } = f;
+            return rest;
+          }}
+        />
+      )}
+      <OptionSelect label="Art" list="entry_type" value={f.art} onChange={set("art")} stored={existing?.artLabel} required />
+      <Text label={type === "inpatient_stay" ? "Von" : "Datum"} type="date" value={f.date} onChange={set("date")} required />
+      {type === "inpatient_stay" && <Text label="Bis" type="date" value={f.dateEnd} onChange={set("dateEnd")} />}
       <Select
         label="Elternteil"
         value={f.person || me || ""}
@@ -78,18 +104,26 @@ export default function EntryForm({
         options={personOptions(persons, "representative")}
         empty="—"
       />
-      {f.type === "contact" && (
-        <Select label="Kontaktart" value={f.contactKind} onChange={set("contactKind")} options={CONTACT_KINDS} />
+      {type === "contact" && (
+        <OptionSelect
+          label="Kontaktart"
+          list="contact_kind"
+          value={f.contactKind}
+          onChange={set("contactKind")}
+          stored={existing?.contactKindLabel}
+        />
       )}
-      {f.type === "matter" && <Select label="Bereich" value={f.topic} onChange={set("topic")} options={TOPICS} />}
+      {type === "matter" && (
+        <OptionSelect label="Bereich" list="topic" value={f.topic} onChange={set("topic")} stored={existing?.topicLabel} />
+      )}
       <Text
-        label={f.type === "residence" ? "Wohnform und Ort" : "Kurzbeschreibung"}
+        label={type === "residence" ? "Wohnform und Ort" : "Kurzbeschreibung"}
         value={f.title}
         onChange={set("title")}
-        placeholder={f.type === "residence" ? "z. B. betreute Wohngemeinschaft in …" : undefined}
+        placeholder={type === "residence" ? "z. B. betreute Wohngemeinschaft in …" : undefined}
       />
       <Area label="Notiz" value={f.notes} onChange={set("notes")} rows={3} />
-      {f.type === "matter" && (
+      {type === "matter" && (
         <>
           <Area label="Offene Schritte" value={f.followUp} onChange={set("followUp")} />
           <Check
