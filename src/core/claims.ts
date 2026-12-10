@@ -23,6 +23,9 @@ export interface TripCheck {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Distance of the single way, whether the trip went back or not. */
+export const oneWayDistance = (trip: Trip): number => (trip.oneWay ? trip.km : trip.km / 2);
+
 function hasExemption(docs: DocumentRecord[], date: string): boolean {
   return docs.some(
     (d) =>
@@ -33,7 +36,7 @@ function hasExemption(docs: DocumentRecord[], date: string): boolean {
 }
 
 export function checkTrip(trip: Trip, docs: DocumentRecord[]): TripCheck {
-  const oneWayKm = trip.km / 2;
+  const oneWayKm = oneWayDistance(trip);
   const missing: string[] = [];
   if (oneWayKm <= 20) missing.push("einfache Strecke nicht über 20 km");
   if (!trip.representedOnBoard) missing.push("Tochter war nicht dabei");
@@ -73,7 +76,7 @@ export function oegkCandidates(state: State, year: number): Candidates {
   const docs = live(state, "document");
   const prefix = `${year}-`;
   const trips = live(state, "trip")
-    .filter((t) => t.date.startsWith(prefix) && !claimed.has(t.id) && t.km / 2 > 20)
+    .filter((t) => t.date.startsWith(prefix) && !claimed.has(t.id) && oneWayDistance(t) > 20)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((t) => checkTrip(t, docs));
   const bills = live(state, "transaction")
