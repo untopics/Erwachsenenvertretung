@@ -3,7 +3,7 @@ import { useDeviceSetting, useLedgerState, useSession } from "../app/hooks";
 import { formatDay, formatEuro, parseAmount, today } from "../app/format";
 import { CLAIM_STATUS } from "../app/labels";
 import { categoryText, purposeText } from "../core/options";
-import { claimEstimate, oegkCandidates } from "../core/claims";
+import { claimEstimate, oegkCandidates, oneWayDistance } from "../core/claims";
 import { live } from "../core/state";
 import type { Claim } from "../core/types";
 import { Section, Select, accountOptions } from "./Field";
@@ -133,7 +133,7 @@ function ClaimCard({ claim }: { claim: Claim }) {
           <ul className="plain">
             {trips.map((t) => (
               <li key={t.id}>
-                {formatDay(t.date)}: {t.from} → {t.to}, {t.km / 2} km einfache Strecke
+                {formatDay(t.date)}: {t.from} → {t.to}, {oneWayDistance(t)} km einfache Strecke
                 {t.escortNeeded ? ", mit Begleitperson" : ""}
               </li>
             ))}

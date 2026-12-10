@@ -34,6 +34,7 @@ export function tripsCsv(state: State, year: number): string {
       t.from,
       t.to,
       t.km,
+      Boolean(t.oneWay),
       purposeText(state, t),
       t.representedOnBoard,
       t.escortNeeded,
@@ -42,7 +43,7 @@ export function tripsCsv(state: State, year: number): string {
       t.id,
     ]);
   return toCsv(
-    ["Datum", "Fahrer", "Von", "Nach", "km", "Zweck", "Tochter dabei", "Begleitung", "Bestätigung", "Notiz", "ID"],
+    ["Datum", "Fahrer", "Von", "Nach", "km", "Nur Hinfahrt", "Zweck", "Tochter dabei", "Begleitung", "Bestätigung", "Notiz", "ID"],
     rows,
   );
 }

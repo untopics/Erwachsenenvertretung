@@ -49,6 +49,14 @@ describe("checkTrip", () => {
     expect(checkTrip(trip({ escortNeeded: true }), [exemption]).estimate).toBe(10.8);
   });
 
+  it("counts the whole distance of a one-way trip as the single way", () => {
+    // 30 km entered as round trip = 15 km one way, not claimable;
+    // 30 km entered as one way is.
+    expect(checkTrip(trip({ km: 30 }), [exemption]).oneWayKm).toBe(15);
+    expect(checkTrip(trip({ km: 30, oneWay: true }), [exemption])).toMatchObject({ eligible: true, oneWayKm: 30, estimate: 7.2 });
+    expect(checkTrip(trip({ km: 80, oneWay: true }), [exemption]).estimate).toBe(10.4);
+  });
+
   it("pays per km above 50 km one way", () => {
     expect(checkTrip(trip({ km: 160 }), [exemption]).estimate).toBe(10.4);
   });

@@ -49,9 +49,9 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
         date: t.date,
         kind: "trip",
         main: `${t.from} → ${t.to}`,
-        figure: `${String(t.km).replace(".", ",")} km`,
+        figure: `${String(t.km).replace(".", ",")} km${t.oneWay ? " einfach" : ""}`,
         tags: [purposeText(state, t), personText(state, t.driver, t.driverName)].filter(Boolean),
-        text: `Fahrt ${t.from} → ${t.to}, ${t.km} km (${purposeText(state, t)})`,
+        text: `Fahrt ${t.from} → ${t.to}, ${t.km} km${t.oneWay ? " (nur Hinfahrt)" : ""} (${purposeText(state, t)})`,
         rec: r,
         receipts: [],
       });

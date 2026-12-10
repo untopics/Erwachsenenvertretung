@@ -33,6 +33,7 @@ export default function TripForm({
     from: existing?.from ?? "",
     to: existing?.to ?? "",
     km: existing ? String(existing.km).replace(".", ",") : "",
+    oneWay: existing?.oneWay ?? false,
     purpose: existing?.purpose ?? "doctor",
     representedOnBoard: existing?.representedOnBoard ?? true,
     escortNeeded: existing?.escortNeeded ?? false,
@@ -110,7 +111,14 @@ export default function TripForm({
       />
       <Suggest label="Von" value={f.from} onChange={set("from")} suggestions={placeNames} required />
       <Suggest label="Nach" value={f.to} onChange={set("to")} suggestions={placeNames} required />
-      <Text label="Kilometer (hin und zurück)" inputMode="decimal" value={f.km} onChange={set("km")} required />
+      <Check label="Nur Hinfahrt (keine Rückfahrt)" checked={f.oneWay} onChange={set("oneWay")} />
+      <Text
+        label={f.oneWay ? "Kilometer (nur Hinfahrt)" : "Kilometer (hin und zurück)"}
+        inputMode="decimal"
+        value={f.km}
+        onChange={set("km")}
+        required
+      />
       <OptionSelect label="Zweck" list="purpose" value={f.purpose} onChange={set("purpose")} stored={existing?.purposeLabel} required />
       <Check label="Tochter war dabei" checked={f.representedOnBoard} onChange={set("representedOnBoard")} />
       <Check label="Begleitung nötig" checked={f.escortNeeded} onChange={set("escortNeeded")} />

@@ -77,7 +77,10 @@ export interface Trip {
   driver: string; // person id
   from: string;
   to: string;
-  km: number; // round trip
+  /** Kilometres actually driven: there and back, or one way if oneWay. */
+  km: number;
+  /** Driven one way only. Missing on older trips, which were all round trips. */
+  oneWay?: boolean;
   purpose: string;
   purposeLabel?: string;
   driverName?: string;
