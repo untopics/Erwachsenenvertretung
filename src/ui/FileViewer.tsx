@@ -6,9 +6,10 @@
 // are real <a> elements with a ready blob URL, so popup blockers and the iPhone
 // home-screen app do not swallow them.
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useSession } from "../app/hooks";
 import type { FileInfo } from "../core/ledger";
+const PdfView = lazy(() => import("./PdfView"));
 
 type Open = (id: string, title?: string) => void;
 
@@ -34,17 +35,14 @@ export function FileViewerProvider({ children }: { children: ReactNode }) {
 const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
 const isAndroid = /Android/i.test(ua);
 const isIos = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof document !== "undefined" && "ontouchend" in document);
-const isStandalone =
-  typeof window !== "undefined" &&
-  ((navigator as { standalone?: boolean }).standalone === true || window.matchMedia?.("(display-mode: standalone)").matches);
 
 export type PreviewKind = "image" | "pdf" | "text" | "none";
 
-/** What the browser can show inline. Android's Chrome cannot show PDFs in a page. */
-export function previewKind(mime: string, android = isAndroid): PreviewKind {
+/** What the app can show inline. PDFs are drawn by pdf.js, so they work everywhere. */
+export function previewKind(mime: string, name = ""): PreviewKind {
+  if (mime === "application/pdf" || /\.pdf$/i.test(name)) return "pdf";
   if (/^image\/(jpeg|png|gif|webp|bmp|svg\+xml|avif)$/.test(mime)) return "image";
   if (mime === "image/heic" || mime === "image/heif") return isIos ? "image" : "none";
-  if (mime === "application/pdf") return android ? "none" : "pdf";
   if (mime === "text/plain") return "text";
   return "none";
 }
@@ -82,12 +80,12 @@ function FileViewer({ id, title, onClose }: { id: string; title?: string; onClos
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const kind = file ? previewKind(file.mime) : "none";
+  const kind = file ? previewKind(file.mime, file.name) : "none";
   const shareFile = file ? new File([file.blob], file.name, { type: file.mime }) : null;
   const canShare = !!shareFile && !!navigator.canShare?.({ files: [shareFile] });
-  // From the iPhone home-screen app a blob link in a new tab opens empty; sharing works there.
-  // Files without a preview would only download from a new tab, so offer download first.
-  const canOpenTab = !(isIos && isStandalone) && (kind !== "none" || (isAndroid && file?.mime === "application/pdf"));
+  // On phones a blob link in a new tab often opens empty (iPhone home-screen app,
+  // Android Chrome), so the new tab is only offered on computers, for previewable files.
+  const canOpenTab = !isIos && !isAndroid && kind !== "none";
 
   async function share() {
     if (!shareFile) return;
@@ -110,7 +108,12 @@ function FileViewer({ id, title, onClose }: { id: string; title?: string; onClos
         {error && <p className="error">{error}</p>}
         {!file && !error && <p className="hint">Lade Datei…</p>}
         {file && kind === "image" && <img src={file.url} alt={file.name} />}
-        {file && (kind === "pdf" || kind === "text") && <iframe src={file.url} title={file.name} />}
+        {file && kind === "pdf" && (
+          <Suspense fallback={<p className="hint">Lade PDF-Anzeige…</p>}>
+            <PdfView blob={file.blob} onError={setError} />
+          </Suspense>
+        )}
+        {file && kind === "text" && <iframe src={file.url} title={file.name} />}
         {file && kind === "none" && (
           <p className="hint">Für diesen Dateityp gibt es hier keine Vorschau. Bitte herunterladen.</p>
         )}

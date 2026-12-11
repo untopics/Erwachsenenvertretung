@@ -563,3 +563,32 @@ a.button.secondary {
     display: none;
   }
 }
+
+.pdf {
+  width: 100%;
+  align-self: stretch;
+}
+
+.pdf-zoom {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+  align-items: center;
+  background: var(--bg);
+  padding-bottom: 0.25rem;
+}
+
+.pdf-zoom button {
+  padding: 0.4rem 0.8rem;
+}
+
+.pdf-page {
+  display: block;
+  margin: 0 auto 0.5rem;
+  max-width: none;
+  box-shadow: 0 0 0 1px var(--line);
+  background: #fff;
+}
