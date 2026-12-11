@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
-import { compressImage, formatDay } from "../app/format";
+import { formatDay, prepareFile } from "../app/format";
+import { useFileViewer } from "./FileViewer";
 import { labelFor } from "../core/options";
 import { OptionSelect } from "./Options";
 import { live } from "../core/state";
@@ -14,11 +15,7 @@ export default function Documents() {
   const docs = live(state, "document").sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-
-  async function open(id: string) {
-    const blob = await session.ledger.getFile(id);
-    if (blob) window.open(URL.createObjectURL(blob), "_blank");
-  }
+  const open = useFileViewer();
 
   async function remove(d: DocumentRecord) {
     if (confirm(`Dokument löschen?\n\n${d.title}\n\nEs bleibt im Verlauf erhalten.`)) {
@@ -53,7 +50,7 @@ export default function Documents() {
               </div>
               <div className="actions">
                 {d.files.map((f, i) => (
-                  <button key={f} className="link" onClick={() => void open(f)}>
+                  <button key={f} className="link" onClick={() => open(f, d.title)}>
                     Datei {d.files.length > 1 ? i + 1 : ""}
                   </button>
                 ))}
@@ -119,7 +116,8 @@ function DocumentForm({ onDone, existing }: { onDone: () => void; existing?: Doc
     try {
       const ids: string[] = [...kept];
       for (const file of files) {
-        const id = await session.ledger.addFile(await compressImage(file));
+        const { blob, name } = await prepareFile(file);
+        const id = await session.ledger.addFile(blob, name);
         if (!ids.includes(id)) ids.push(id);
       }
       // Keep the text shown when the document was saved, unless the Art changed.
@@ -139,10 +137,7 @@ function DocumentForm({ onDone, existing }: { onDone: () => void; existing?: Doc
     }
   }
 
-  async function open(id: string) {
-    const blob = await session.ledger.getFile(id);
-    if (blob) window.open(URL.createObjectURL(blob), "_blank");
-  }
+  const open = useFileViewer();
 
   return (
     <form onSubmit={submit}>
@@ -172,7 +167,7 @@ function DocumentForm({ onDone, existing }: { onDone: () => void; existing?: Doc
                   )
                 }
               />
-              <button type="button" className="link" onClick={() => void open(id)}>
+              <button type="button" className="link" onClick={() => open(id, existing.title)}>
                 ansehen
               </button>
             </div>
@@ -180,10 +175,9 @@ function DocumentForm({ onDone, existing }: { onDone: () => void; existing?: Doc
         </fieldset>
       )}
       <label>
-        {existing ? "Datei hinzufügen oder ersetzen (Foto oder PDF)" : "Datei (Foto oder PDF)"}
+        {existing ? "Datei hinzufügen (Foto, PDF oder andere)" : "Datei (Foto, PDF oder andere)"}
         <input
           type="file"
-          accept="image/*,application/pdf"
           multiple
           onChange={(e) => setFiles([...(e.target.files ?? [])])}
         />

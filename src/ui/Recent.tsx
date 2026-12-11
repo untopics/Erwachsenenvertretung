@@ -4,6 +4,7 @@ import { formatDay, formatEuro } from "../app/format";
 import { accountText, artText, categoryText, contactKindText, personText, purposeText, topicText } from "../core/options";
 import type { RecordState } from "../core/state";
 import Reminders from "./Reminders";
+import { useFileViewer } from "./FileViewer";
 import type { Entry, LogEvent, Transaction, Trip } from "../core/types";
 
 type Filter = "all" | "trip" | "money" | "entry";
@@ -101,11 +102,7 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
 
   const shown = filter === "all" ? rows : rows.filter((r) => r.rec.type === FILTER_TYPE[filter]);
 
-  async function openFile(id: string) {
-    const blob = await session.ledger.getFile(id);
-    if (!blob) return alertLater("Beleg nicht gefunden.");
-    window.open(URL.createObjectURL(blob), "_blank");
-  }
+  const openFile = useFileViewer();
 
   async function remove(row: Row) {
     if (confirm(`Eintrag löschen?\n\n${row.text}\n\nEr bleibt im Verlauf erhalten.`)) {
@@ -158,7 +155,7 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
           )}
           <div className="actions">
             {r.receipts.map((id, i) => (
-              <button key={id} className="link" onClick={() => openFile(id)}>
+              <button key={id} className="link" onClick={() => openFile(id, `Beleg ${formatDay(r.date)}`)}>
                 Beleg {r.receipts.length > 1 ? i + 1 : ""}
               </button>
             ))}
@@ -174,8 +171,4 @@ export default function Recent({ onEdit }: { onEdit: (rec: RecordState<unknown>)
     </ul>
     </>
   );
-}
-
-function alertLater(text: string) {
-  setTimeout(() => alert(text), 0);
 }

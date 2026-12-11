@@ -19,6 +19,14 @@ export function parseAmount(text: string): number {
   return Number(text.trim().replace(/\s/g, "").replace(",", "."));
 }
 
+/** Shrink photos and keep a fitting original file name for later downloads. */
+export async function prepareFile(file: File): Promise<{ blob: Blob; name: string }> {
+  const blob = await compressImage(file);
+  let name = file.name || "Datei";
+  if (blob !== file && blob.type === "image/jpeg") name = name.replace(/\.[^.]*$/, "") + ".jpg";
+  return { blob, name };
+}
+
 // Shrink photos of receipts before saving (target about 200 KB, per plan).
 export async function compressImage(file: File, maxSide = 1600, quality = 0.7): Promise<Blob> {
   if (!file.type.startsWith("image/")) return file;

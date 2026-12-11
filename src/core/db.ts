@@ -7,6 +7,8 @@ export interface StoredFile {
   id: string; // keyed hash of the content
   blob: Blob;
   mime: string;
+  /** Original file name, if known (older files have none). */
+  name?: string;
   uploaded: boolean;
 }
 

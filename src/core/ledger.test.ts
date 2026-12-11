@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LocalDb } from "./db";
-import { Ledger } from "./ledger";
+import { Ledger, fallbackFileName, parseFileHeader } from "./ledger";
 import { MemoryStore } from "./objectStore";
 import { newHousehold } from "./setup";
 import { live } from "./state";
@@ -96,6 +96,27 @@ describe("Ledger sync", () => {
     const blob = await b.getFile(fid);
     expect(blob?.type).toBe("application/pdf");
     expect(await blob?.text()).toBe("%PDF beleg");
+  });
+
+  it("keeps the original file name across devices", async () => {
+    const store = new MemoryStore();
+    const clock = { t: 1000 };
+    const a = await device(store, clock);
+    const b = await device(store, clock);
+    const fid = await a.addFile(new Blob(["PK zip"], { type: "application/zip" }), "Bescheid März.zip");
+    await a.sync();
+    await b.sync();
+    const info = await b.getFileInfo(fid);
+    expect(info?.name).toBe("Bescheid März.zip");
+    expect(info?.mime).toBe("application/zip");
+    expect(info?.blob.type).toBe("application/zip");
+    expect(await info?.blob.text()).toBe("PK zip");
+  });
+
+  it("names files saved without a name after their type", async () => {
+    expect(fallbackFileName("application/pdf")).toBe("Datei.pdf");
+    expect(fallbackFileName("image/jpeg", "Beleg")).toBe("Beleg.jpg");
+    expect(parseFileHeader("application/pdf")).toEqual({ mime: "application/pdf" });
   });
 
   it("does not apply batches from a newer app version", async () => {

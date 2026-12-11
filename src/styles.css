@@ -492,3 +492,74 @@ ul.config {
   border-radius: 999px;
   padding: 0.1rem 0.55rem;
 }
+
+/* File viewer (receipts and documents) */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.viewer-bar,
+.viewer-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.viewer-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0.75rem 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.viewer-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.viewer-body iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 60vh;
+  border: 1px solid var(--line);
+}
+
+a.button {
+  display: inline-block;
+  font: inherit;
+  text-decoration: none;
+  border-radius: 0.4rem;
+  padding: 0.8rem 1rem;
+  background: var(--accent);
+  color: #fff;
+}
+
+a.button.secondary {
+  background: #eef2f6;
+  color: var(--fg);
+}
+
+@media print {
+  .viewer {
+    display: none;
+  }
+}

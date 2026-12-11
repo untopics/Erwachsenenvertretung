@@ -35,6 +35,45 @@ export function fileKey(id: string): string {
   return `files/${id}`;
 }
 
+export interface FileInfo {
+  blob: Blob;
+  mime: string;
+  name: string;
+}
+
+/** Header stored in front of the file bytes: the MIME type, plus the original name as a parameter. */
+export function fileHeader(mime: string, name?: string): string {
+  return name ? `${mime}; name=${encodeURIComponent(name)}` : mime;
+}
+
+export function parseFileHeader(header: string): { mime: string; name?: string } {
+  const i = header.indexOf("; name=");
+  if (i < 0) return { mime: header };
+  let name: string | undefined;
+  try {
+    name = decodeURIComponent(header.slice(i + 7));
+  } catch {
+    name = undefined;
+  }
+  return { mime: header.slice(0, i), name };
+}
+
+const EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/heic": "heic",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "text/plain": "txt",
+};
+
+/** A name for files saved before names were kept. */
+export function fallbackFileName(mime: string, base = "Datei"): string {
+  const ext = EXTENSIONS[mime] ?? mime.split("/")[1]?.replace(/[^a-z0-9]/gi, "");
+  return ext ? `${base}.${ext}` : base;
+}
+
 export class Ledger {
   private stateCache: State | null = null;
   private generation = 0;
@@ -142,28 +181,36 @@ export class Ledger {
     await this.append(event.type, event.recordId, "update", event.payload);
   }
 
-  async addFile(blob: Blob): Promise<string> {
+  async addFile(blob: Blob, name?: string): Promise<string> {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     const id = await fileId(this.namingKey, bytes);
-    if (!(await this.db.files.get(id))) {
-      await this.db.files.put({ id, blob, mime: blob.type || "application/octet-stream", uploaded: false });
+    const known = await this.db.files.get(id);
+    if (!known) {
+      await this.db.files.put({ id, blob, mime: blob.type || "application/octet-stream", name, uploaded: false });
+    } else if (name && !known.name) {
+      await this.db.files.update(id, { name });
     }
     return id;
   }
 
   /** A file from the device, or downloaded and decrypted from S3. */
   async getFile(id: string): Promise<Blob | null> {
+    return (await this.getFileInfo(id))?.blob ?? null;
+  }
+
+  /** Like getFile, with MIME type and a file name for downloads. */
+  async getFileInfo(id: string): Promise<FileInfo | null> {
     const local = await this.db.files.get(id);
-    if (local) return local.blob;
+    if (local) return { blob: local.blob, mime: local.mime, name: local.name || fallbackFileName(local.mime) };
     const key = fileKey(id);
     const data = await this.store.get(key);
     if (!data) return null;
     const plain = await decrypt(this.dataKey, data, key);
     const sep = plain.indexOf(0);
-    const mime = fromUtf8(plain.slice(0, sep));
+    const { mime, name } = parseFileHeader(fromUtf8(plain.slice(0, sep)));
     const blob = new Blob([plain.slice(sep + 1)], { type: mime });
-    await this.db.files.put({ id, blob, mime, uploaded: true });
-    return blob;
+    await this.db.files.put({ id, blob, mime, name, uploaded: true });
+    return { blob, mime, name: name || fallbackFileName(mime) };
   }
 
   async pendingCount(): Promise<number> {
@@ -225,7 +272,7 @@ export class Ledger {
     const pendingFiles = await this.db.files.filter((f) => !f.uploaded).toArray();
     for (const f of pendingFiles) {
       const key = fileKey(f.id);
-      const body = concat(utf8(f.mime), new Uint8Array([0]), new Uint8Array(await f.blob.arrayBuffer()));
+      const body = concat(utf8(fileHeader(f.mime, f.name)), new Uint8Array([0]), new Uint8Array(await f.blob.arrayBuffer()));
       await this.store.putIfAbsent(key, await encrypt(this.dataKey, body, key));
       await this.db.files.update(f.id, { uploaded: true });
       result.files += 1;
