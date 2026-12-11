@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useLedgerState, useSession } from "../app/hooks";
-import { compressImage, parseAmount, today } from "../app/format";
+import { parseAmount, prepareFile, today } from "../app/format";
+import { useFileViewer } from "./FileViewer";
 import { accountText, labelFor, previousValues } from "../core/options";
 import { live } from "../core/state";
 import type { Transaction } from "../core/types";
@@ -59,6 +60,8 @@ export default function ExpenseForm({
     onClear: () => setF((s) => ({ ...initial(), date: s.date })),
   });
 
+  const openFile = useFileViewer();
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const amount = parseAmount(f.amount);
@@ -73,7 +76,11 @@ export default function ExpenseForm({
     setBusy(true);
     try {
       const receipts: string[] = [...(existing?.receipts ?? [])];
-      for (const file of files) receipts.push(await session.ledger.addFile(await compressImage(file)));
+      for (const file of files) {
+        const { blob, name } = await prepareFile(file);
+        const id = await session.ledger.addFile(blob, name);
+        if (!receipts.includes(id)) receipts.push(id);
+      }
       await session.ledger.save("transaction", {
         ...existing,
         ...f,
@@ -128,6 +135,16 @@ export default function ExpenseForm({
         required
       />
       <Suggest label={f.direction === "in" ? "Von" : "Empfänger"} value={f.payee} onChange={set("payee")} suggestions={payees} />
+      {existing && existing.receipts.length > 0 && (
+        <div className="actions">
+          <span className="hint">Angehängt:</span>
+          {existing.receipts.map((id, i) => (
+            <button key={id} type="button" className="link" onClick={() => openFile(id, "Beleg")}>
+              Beleg {existing.receipts.length > 1 ? i + 1 : ""} ansehen
+            </button>
+          ))}
+        </div>
+      )}
       <label>
         {existing?.receipts.length ? `Weiteren Beleg anhängen (${existing.receipts.length} vorhanden)` : "Beleg (Foto oder PDF)"}
         <input

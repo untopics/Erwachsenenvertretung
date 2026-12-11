@@ -12,6 +12,7 @@ import Recent from "./ui/Recent";
 import Setup from "./ui/Setup";
 import TripForm from "./ui/TripForm";
 import UpdatePrompt from "./ui/UpdatePrompt";
+import { FileViewerProvider } from "./ui/FileViewer";
 
 const TABS = [
   { id: "trip", label: "Fahrt" },
@@ -46,8 +47,10 @@ export default function App() {
   if (!session) return <p className="app">Lade…</p>;
   return (
     <SessionContext.Provider value={session}>
-      <Main />
-      <UpdatePrompt />
+      <FileViewerProvider>
+        <Main />
+        <UpdatePrompt />
+      </FileViewerProvider>
     </SessionContext.Provider>
   );
 }
