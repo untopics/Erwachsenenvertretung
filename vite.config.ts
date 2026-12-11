@@ -2,6 +2,28 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Plugin } from "vite";
+
+// pdf.js needs font, CMap, ICC and decoder files at runtime. Ship them with the
+// app (under pdfjs/) so PDFs render offline; the service worker precaches them.
+function pdfjsAssets(): Plugin {
+  const root = join(process.cwd(), "node_modules/pdfjs-dist");
+  const dirs = ["cmaps", "standard_fonts", "iccs", "wasm"];
+  return {
+    name: "pdfjs-assets",
+    apply: "build",
+    generateBundle() {
+      for (const dir of dirs) {
+        for (const name of readdirSync(join(root, dir))) {
+          if (name.startsWith("LICENSE") || name.includes("quickjs")) continue;
+          this.emitFile({ type: "asset", fileName: `pdfjs/${dir}/${name}`, source: readFileSync(join(root, dir, name)) });
+        }
+      }
+    },
+  };
+}
 
 // On GitHub Pages the app lives under /<repository>/; CI sets VITE_BASE.
 const base = process.env.VITE_BASE || "/";
@@ -10,6 +32,7 @@ export default defineConfig({
   base,
   plugins: [
     react(),
+    pdfjsAssets(),
     VitePWA({
       registerType: "prompt",
       includeAssets: ["icon.svg"],
@@ -30,7 +53,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
+        globPatterns: ["**/*.{js,mjs,css,html,svg,png,webmanifest,bcmap,pfb,ttf,icc,wasm}", "pdfjs/**/*"],
+        // The pdf.js worker is about 1.5 MB.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // S3 requests must never be cached by the service worker.
         runtimeCaching: [],
       },
