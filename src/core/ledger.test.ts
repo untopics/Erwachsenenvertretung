@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LocalDb } from "./db";
-import { Ledger, fallbackFileName, parseFileHeader } from "./ledger";
+import { Ledger, describeFile, fallbackFileName, parseFileHeader, sniffMime } from "./ledger";
 import { MemoryStore } from "./objectStore";
 import { newHousehold } from "./setup";
 import { live } from "./state";
@@ -117,6 +117,38 @@ describe("Ledger sync", () => {
     expect(fallbackFileName("application/pdf")).toBe("Datei.pdf");
     expect(fallbackFileName("image/jpeg", "Beleg")).toBe("Beleg.jpg");
     expect(parseFileHeader("application/pdf")).toEqual({ mime: "application/pdf" });
+  });
+
+  it("repairs type and name stored by older app versions", async () => {
+    const pdf = new Blob(["%PDF-1.4 inhalt"], { type: "application/pdf; name=ausweis%20scan.pdf" });
+    // Old versions stored the whole header as the type.
+    const a = await describeFile(pdf, "application/pdf; name=ausweis%20scan.pdf");
+    expect(a.mime).toBe("application/pdf");
+    expect(a.name).toBe("ausweis scan.pdf");
+    expect(a.blob.type).toBe("application/pdf");
+    // No type at all: the bytes decide, and the name gets a fitting extension.
+    const b = await describeFile(new Blob(["%PDF-1.7"]), "", "Ausweis");
+    expect(b.mime).toBe("application/pdf");
+    expect(b.name).toBe("Ausweis.pdf");
+    const c = await describeFile(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0])]), "application/octet-stream");
+    expect(c.mime).toBe("image/jpeg");
+    expect(c.name).toBe("Datei.jpg");
+    // Unknown formats keep their name and type.
+    const d = await describeFile(new Blob(["PK.."], { type: "application/zip" }), "application/zip", "a.docx");
+    expect(d).toMatchObject({ mime: "application/zip", name: "a.docx" });
+    expect(sniffMime(new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 104, 101, 105, 99]))).toBe("image/heic");
+  });
+
+  it("loads a file again from S3 when the stored copy is empty", async () => {
+    const store = new MemoryStore();
+    const clock = { t: 1000 };
+    const a = await device(store, clock);
+    const fid = await a.addFile(new Blob(["%PDF-1.4 x"], { type: "application/pdf" }), "x.pdf");
+    await a.sync();
+    await a.db.files.update(fid, { blob: new Blob([]) });
+    const info = await a.getFileInfo(fid);
+    expect(await info?.blob.text()).toBe("%PDF-1.4 x");
+    expect(info?.name).toBe("x.pdf");
   });
 
   it("does not apply batches from a newer app version", async () => {

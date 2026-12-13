@@ -70,8 +70,44 @@ const EXTENSIONS: Record<string, string> = {
 
 /** A name for files saved before names were kept. */
 export function fallbackFileName(mime: string, base = "Datei"): string {
-  const ext = EXTENSIONS[mime] ?? mime.split("/")[1]?.replace(/[^a-z0-9]/gi, "");
+  const ext = EXTENSIONS[mime];
   return ext ? `${base}.${ext}` : base;
+}
+
+/** The real type from the first bytes, for the common formats; null if unknown. */
+export function sniffMime(head: Uint8Array): string | null {
+  const at = (offset: number, text: string) =>
+    [...text].every((ch, i) => head[offset + i] === ch.charCodeAt(0));
+  if (at(0, "%PDF")) return "application/pdf";
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
+  if (head[0] === 0x89 && at(1, "PNG")) return "image/png";
+  if (at(0, "GIF8")) return "image/gif";
+  if (at(0, "RIFF") && at(8, "WEBP")) return "image/webp";
+  if (at(4, "ftyp") && ["heic", "heix", "heim", "heis", "mif1", "msf1"].some((b) => at(8, b))) return "image/heic";
+  return null;
+}
+
+/** Make sure the name ends with an extension that fits a known type, so the computer can open it. */
+export function fitName(name: string, mime: string): string {
+  const ext = EXTENSIONS[mime];
+  if (!ext) return name;
+  const current = name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+  if (current === ext || (ext === "jpg" && current === "jpeg") || (ext === "heic" && current === "heif")) return name;
+  return `${name}.${ext}`;
+}
+
+/**
+ * Settle type and name of a stored file. Older app versions could store the
+ * whole header ("application/pdf; name=…") as type, or no type at all; the
+ * bytes decide for the common formats.
+ */
+export async function describeFile(blob: Blob, storedMime: string, storedName?: string): Promise<FileInfo> {
+  const parsed = parseFileHeader(storedMime || "");
+  const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const mime = sniffMime(head) ?? (parsed.mime.trim() || "application/octet-stream");
+  const name = fitName(storedName || parsed.name || fallbackFileName(mime), mime);
+  const typed = blob.type === mime ? blob : blob.slice(0, blob.size, mime);
+  return { blob: typed, mime, name };
 }
 
 export class Ledger {
@@ -201,16 +237,33 @@ export class Ledger {
   /** Like getFile, with MIME type and a file name for downloads. */
   async getFileInfo(id: string): Promise<FileInfo | null> {
     const local = await this.db.files.get(id);
-    if (local) return { blob: local.blob, mime: local.mime, name: local.name || fallbackFileName(local.mime) };
+    if (local) {
+      try {
+        // A stored blob can be empty or unreadable (seen with browser storage
+        // bugs); then load it again from S3 if it was uploaded.
+        if (local.blob.size > 0) {
+          const info = await describeFile(local.blob, local.mime, local.name);
+          if (info.mime !== local.mime || info.name !== local.name) {
+            await this.db.files.update(id, { mime: info.mime, name: info.name });
+          }
+          return info;
+        }
+      } catch {
+        // fall through to S3
+      }
+      if (!local.uploaded) return null;
+    }
     const key = fileKey(id);
     const data = await this.store.get(key);
     if (!data) return null;
     const plain = await decrypt(this.dataKey, data, key);
     const sep = plain.indexOf(0);
-    const { mime, name } = parseFileHeader(fromUtf8(plain.slice(0, sep)));
-    const blob = new Blob([plain.slice(sep + 1)], { type: mime });
-    await this.db.files.put({ id, blob, mime, name, uploaded: true });
-    return { blob, mime, name: name || fallbackFileName(mime) };
+    const header = parseFileHeader(fromUtf8(plain.slice(0, sep)));
+    const info = await describeFile(new Blob([plain.slice(sep + 1)]), header.mime, header.name);
+    // Store bytes as a fresh blob with the settled type.
+    const blob = new Blob([plain.slice(sep + 1)], { type: info.mime });
+    await this.db.files.put({ id, blob, mime: info.mime, name: info.name, uploaded: true });
+    return { ...info, blob };
   }
 
   async pendingCount(): Promise<number> {
